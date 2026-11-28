@@ -6,6 +6,11 @@ All notable changes to highwind.
 
 Queued work lives in `docs/proposals/`.
 
+### Added (skills)
+- Home Manager option `highwind.skills.<name> = { source; enable; }`: links skill folders and plugin folders into `~/.claude/skills`, refuses a source with neither `SKILL.md` nor `.claude-plugin/plugin.json`; the base links the `herdr` and `tuicr` skills (new inputs `herdr-skills` and `tuicr-skills`, at the tags of the shipped releases) and its own `add-machine-closure` and `install-nixos`, each with its own switch
+- `homeManagerModules.opinionated`: a separate opt-in module (`highwind.opinionated.enable`) that also links `claude-materia`, `vault`, `skill-creator`, `frontend-design` and `mattpocock-skills`, from new `flake = false` inputs a closure can follow with `inputs.highwind.inputs.<name>.follows`
+- Check `skills`: every enabled entry links as a skill or plugin folder, a disabled one does not, a broken source is refused, and the opinionated module imported but off changes nothing
+
 ### Added (packages)
 - Home Manager option `highwind.packageLists`: plain-text package lists kept in the machine closure (`packages/<name>.txt`), one nixpkgs attribute per line; a missing attribute fails the evaluation with the file and line, one not built for the system is skipped with a warning
 - `highwind-pkg add|remove|list|search` (package, app, and installed by the module): edits a list after checking the attribute in the closure's pinned nixpkgs, runs `highwind-switch`, puts the list back if the switch fails, and prints the commit line to run

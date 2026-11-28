@@ -11,6 +11,7 @@ self:
 }:
 let
   cfg = config.highwind;
+  skills = import ./skills.nix { inherit self lib config; };
   d = self.packages.${pkgs.stdenv.hostPlatform.system};
   checkoutMode = cfg.linkMode == "checkout";
   isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
@@ -202,6 +203,7 @@ in
         (docs/machine-closures.md).
       '';
     };
+    skills = skills.option;
     nixFlakes.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -213,6 +215,8 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    highwind.skills = skills.defaults;
+
     assertions = [
       {
         assertion = !checkoutMode || (cfg.checkout != null && lib.hasPrefix "/" cfg.checkout);
@@ -227,6 +231,7 @@ in
         message = ''highwind.interactiveShell needs highwind.linkMode = "store": it places edited copies of herdr's and Ghostty's configs.'';
       }
     ]
+    ++ skills.assertions
     ++ map (message: {
       assertion = false;
       message = "highwind.packageLists: ${message}";
@@ -282,6 +287,7 @@ in
         # A path that stays the same across rebuilds; linking it into herdr stays manual.
         ".local/share/highwind/herdr-summarizer-plugin".source = d.summarizer-plugin;
       }
+      // skills.files
       // lib.optionalAttrs cfg.herdrPlugins.enable (
         lib.mapAttrs' (id: p: lib.nameValuePair "${pluginDir}/${id}" { source = p; }) herdrPlugins
       );
