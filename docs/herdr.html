@@ -81,14 +81,14 @@ footer { font-size: 13px; color: var(--muted); }
 <body>
 <main>
   <header>
-    <div class="eyebrow">dotfiles · herdr · updated 18 Nov 2026</div>
+    <div class="eyebrow">highwind · herdr · updated 27 Nov 2026</div>
     <h1>Herdr setup guide</h1>
-    <p>Everything this repo changes or adds on top of stock herdr: the sidebar, the recent-sessions picker, the summarizer plugin, key bindings and the other plugins. Open it with <code>open ~/dotfiles/docs/herdr.html</code>.</p>
+    <p>Everything this repo changes or adds on top of stock herdr: the sidebar, the recent-sessions picker, the summarizer plugin, key bindings and the other plugins. Open it with <code>open ~/highwind/docs/herdr.html</code>.</p>
     <p class="muted">The terminal figures are drawn from the real layout with made-up sessions. They are not captures, so nothing from a real session is stored here.</p>
     <nav>
       <a href="#files">Files</a><a href="#sidebar">Sidebar</a><a href="#names">Session names</a><a href="#tabs">Tab names</a><a href="#picker">Picker</a><a href="#status">Statuses and dots</a>
       <a href="#updates">How updates happen</a><a href="#keys">Keys</a><a href="#plugins">Plugins</a>
-      <a href="#install">Install and check</a><a href="#trouble">Troubleshooting</a><a href="#limits">Limits</a>
+      <a href="#install">Install and check</a><a href="#sandbox">Sandbox</a><a href="#trouble">Troubleshooting</a><a href="#limits">Limits</a>
     </nav>
   </header>
 
@@ -101,7 +101,7 @@ footer { font-size: 13px; color: var(--muted); }
         <tr><td><code>herdr/.local/bin/herdr-summarize</code></td><td><code>~/.local/bin/herdr-summarize</code></td><td>Writes labels, statuses, descriptions and stale reviews. Passive until something runs it.</td></tr>
         <tr><td><code>herdr/.local/bin/herdr-recent</code></td><td><code>~/.local/bin/herdr-recent</code></td><td>The <kbd>prefix</kbd> <kbd>a</kbd> picker (fzf).</td></tr>
         <tr><td><code>herdr/.local/bin/herdr-plugins</code></td><td><code>~/.local/bin/herdr-plugins</code></td><td>Status, review and update for the pinned third-party plugins. See <a href="#install">Install and check</a>.</td></tr>
-        <tr><td><code>herdr/.config/herdr/plugins/config/</code></td><td><code>~/.config/herdr/plugins/config/</code></td><td>Settings for herdr-plus (project templates, worktree layouts, quick actions). Stowed file by file, so each plugin's folder stays a real directory.</td></tr>
+        <tr><td><code>herdr/.config/herdr/plugins/config/</code></td><td><code>~/.config/herdr/plugins/config/</code></td><td>Settings for herdr-plus (its popups and quick actions; project templates and worktree layouts name a machine&rsquo;s own directories, so they live in that machine&rsquo;s flake, not here). Stowed file by file, so each plugin's folder stays a real directory.</td></tr>
         <tr><td><code>bootstrap.sh</code></td><td>(run by hand)</td><td>Installs the plugins, each at a pinned commit: the <code>--ref</code> on its <code>herdr plugin install</code> line is the only place a pin is recorded.</td></tr>
         <tr><td><code>herdr/.local/bin/herdr-login-warning</code></td><td><code>~/.local/bin/herdr-login-warning</code></td><td>Tab-bar warning while the Claude login is under a day from expiry, expired or signed out. Checked every 5 minutes; gone once you run <code>claude auth login</code>.</td></tr>
         <tr><td><code>herdr-summarizer/plugin/</code></td><td>linked into herdr's plugin registry</td><td>The herdr plugin that runs <code>herdr-summarize</code> on herdr events. Not stowed.</td></tr>
@@ -117,7 +117,7 @@ footer { font-size: 13px; color: var(--muted); }
     <div class="fig">
       <div class="term side">
 <div class="r"><span class="d"> spaces</span></div>
-<div class="r"><span> <span class="idle">○</span> dotfiles <span class="d">· master · +2</span></span><b class="m">1</b></div>
+<div class="r"><span> <span class="idle">○</span> highwind <span class="d">· master · +2</span></span><b class="m">1</b></div>
 <div class="r"><span class="d">   Release prep and test runs</span><b class="m">2</b></div>
 <div class="r"><span> <span class="idle">○</span> research <span class="d">· main</span></span></div>
 <div class="r"><span class="d">   Cache spike and paper notes</span></div>
@@ -184,11 +184,11 @@ footer { font-size: 13px; color: var(--muted); }
 <div class="r"><span>recent › </span><span class="d">6/6</span></div>
 <div class="r"><span class="d">  status         heat  space      label                              enter jump · ? guide · esc close</span></div>
 <div class="r sel"><span><span class="or">▌</span> stale          9d    research   old spike: cache layer</span><b class="m">1</b></div>
-<div class="r"><span>  you            now   dotfiles   api client: review retry plan</span></div>
-<div class="r"><span>  →tester        4m    dotfiles   release: waiting on test run</span><b class="m">2</b></div>
-<div class="r"><span>  working        4m    dotfiles   └ tester: running integration suite</span><b class="m">3</b></div>
+<div class="r"><span>  you            now   highwind   api client: review retry plan</span></div>
+<div class="r"><span>  →tester        4m    highwind   release: waiting on test run</span><b class="m">2</b></div>
+<div class="r"><span>  working        4m    highwind   └ tester: running integration suite</span><b class="m">3</b></div>
 <div class="r"><span>  idle           38m   research   docs: outline drafted</span></div>
-<div class="r"><span>  finished       2h    dotfiles   changelog: written and pushed</span></div>
+<div class="r"><span>  finished       2h    highwind   changelog: written and pushed</span></div>
 <div class="pv">old spike: cache layer  ·  STALE  ·  updated 2026-10-31 16:20
 
 Review (2026-11-09 09:10): CLOSE. The release session replaced this cache layer with the retry plan now under review, so nothing here is still needed.
@@ -265,7 +265,7 @@ The session explored an in-memory cache for the API client. A prototype and one 
         <tr><td><kbd>prefix</kbd> <kbd>a</kbd></td><td>Recent-sessions picker</td><td>Added.</td></tr>
         <tr><td><kbd>prefix</kbd> <kbd>alt+g</kbd> / <kbd>alt+j</kbd></td><td>lazygit / lazyjj popup</td><td>Alt needs Ghostty's <code>macos-option-as-alt</code>.</td></tr>
         <tr><td><kbd>prefix</kbd> <kbd>t</kbd></td><td>herdr-plus projects</td><td>Added. A popup that opens a project template as a workspace.</td></tr>
-        <tr><td><kbd>prefix</kbd> <kbd>space</kbd></td><td>herdr-plus quick actions</td><td>Added. A popup: validate dotfiles, reload herdr, run a summarizer pass.</td></tr>
+        <tr><td><kbd>prefix</kbd> <kbd>space</kbd></td><td>herdr-plus quick actions</td><td>Added. A popup: reload herdr, run a summarizer pass, and whatever actions the machine adds.</td></tr>
         <tr><td><kbd>prefix</kbd> <kbd>alt+r</kbd></td><td>tuicr popup: review the uncommitted diff</td><td>Added. Same alt family as lazygit and lazyjj; git and jj.</td></tr>
         <tr><td><kbd>prefix</kbd> <kbd>f</kbd></td><td>fingers: hint-copy from the focused pane</td><td>Added. A trial (see Plugins).</td></tr>
         <tr><td><kbd>prefix</kbd> <kbd>v</kbd> <kbd>%</kbd> <kbd>|</kbd></td><td>Split side by side</td><td>tmux's keys added to herdr's.</td></tr>
@@ -291,7 +291,7 @@ The session explored an in-memory cache for the API client. A prototype and one 
       <thead><tr><th>Piece</th><th>Installed by</th><th>What it does</th></tr></thead>
       <tbody>
         <tr><td>vim-herdr-navigation</td><td><code>bootstrap.sh</code></td><td><kbd>ctrl+h/j/k/l</kbd> across panes and nvim splits. Needs <code>jq</code>.</td></tr>
-        <tr><td>herdr-plus</td><td><code>bootstrap.sh</code>, only when Go is present</td><td>Project templates (<kbd>prefix</kbd> <kbd>t</kbd>: dotfiles, claude-materia, Vault, aios), worktree auto-layouts for the two git repos, and quick actions (<kbd>prefix</kbd> <kbd>space</kbd>). Without Go its build step would download the latest release binary instead of building the pin, so bootstrap skips it.</td></tr>
+        <tr><td>herdr-plus</td><td><code>bootstrap.sh</code>, only when Go is present</td><td>Project templates (<kbd>prefix</kbd> <kbd>t</kbd>) and worktree auto-layouts, both placed by the machine&rsquo;s own flake, and quick actions (<kbd>prefix</kbd> <kbd>space</kbd>). Without Go its build step would download the latest release binary instead of building the pin, so bootstrap skips it.</td></tr>
         <tr><td>tuicr</td><td><code>bootstrap.sh</code> (brew on macOS, a pinned release binary on Linux); its agent skill by hand</td><td>Diff review for git and jj repos, jj-only ones with no <code>.git</code> included. <kbd>prefix</kbd> <kbd>alt+r</kbd> opens <code>tuicr -w</code> in a popup on the focused pane's uncommitted changes (jj: <code>@</code>), in that pane's directory. You leave line comments there; the agent reads them with <code>tuicr review comments</code>, which it learns from tuicr's agent skill. Install the skill once with <code>npx skills add agavra/tuicr</code>; bootstrap does not, and <code>validate.sh</code> warns while it is missing. It replaced herdr-reviewr, which needs git.</td></tr>
         <tr><td>herdr-fingers (trial)</td><td><code>bootstrap.sh</code>, only when cargo is present</td><td><kbd>prefix</kbd> <kbd>f</kbd> puts hints over paths, URLs, SHAs and numbers in the focused pane; typing a hint copies the match through OSC 52. It is a trial. To remove it: the fingers block in <code>bootstrap.sh</code>; the <kbd>prefix</kbd> <kbd>f</kbd> binding in <code>config.toml</code>; <code>check_fingers_binary</code> in <code>validate.sh</code>; the fingers text and key line in <code>CLAUDE.md</code>; its entry in <code>CHANGELOG.md</code>; its lines in this page; then <code>herdr plugin uninstall nathan-poncet.herdr-fingers</code>.</td></tr>
         <tr><td>Claude integration</td><td><code>bootstrap.sh</code></td><td>A Claude Code hook that reports agent state and session IDs to herdr. The summarizer needs it to find transcripts. Re-run <code>herdr integration install claude</code> after herdr upgrades.</td></tr>
@@ -300,6 +300,7 @@ The session explored an in-memory cache for the API client. A prototype and one 
     </table></div>
     <ul class="plain">
       <li><b>Pins:</b> every third-party plugin is installed at a commit that was read before it was pinned. The first pins were set at wire-up, read by the agents that set them (recorded in <code>docs/plans/</code>) and approved by merging that PR; <code>herdr-plugins review</code> diffs from a pin, so it never shows a first pin's code (read it at <code>github.com/&lt;owner&gt;/&lt;repo&gt;/tree/&lt;sha&gt;</code>). Bootstrap keeps <code>--yes</code> for that reason: it trusts what was read before pinning, and a binary its build downloads is trusted to the release. <code>validate.sh</code> warns when an installed plugin is not at its pin. <code>herdr-plugins review</code> diffs a plugin's install-time code and lists the rest (the plugin's own code) with the compare URL, where that code is read; it does not cover the release binaries a build may download.</li>
+      <li><b>On the Nix route</b>: the three plugins are not installed by herdr. Nix builds each at the pin in <code>bootstrap.sh</code> (still the one place a pin is written; the build has no network, so nothing is fetched or compiled by herdr), the Home Manager module puts it at <code>~/.local/share/highwind/herdr-plugins/&lt;plugin id&gt;</code>, and <code>highwind-switch</code> runs <code>herdr plugin link</code> for each, only when the build changed. herdr lists them as <code>local:/nix/store/...</code>; <code>herdr-plugins status</code> and <code>check</code> read the commit from the <code>.highwind-pin</code> file each build carries, and <code>update</code> reviews one as usual, then moves its pin in the highwind checkout&rsquo;s <code>bootstrap.sh</code> without reinstalling it (the placed <code>herdr-plugins</code> reads a read-only copy of the pins, so <code>update</code> edits <code>--repo DIR</code>, else <code>$HIGHWIND_CHECKOUT</code> or <code>~/highwind</code>, and says which; never the machine&rsquo;s own flake). The build then stops with a message naming the plugin and the new pin until <code>nix/packages/herdr-plugins/hashes.nix</code> has hashes for it; <code>update</code> prints the two commands: <code>nix run .#herdr-plugin-hashes &gt; /tmp/hashes.nix &amp;&amp; mv /tmp/hashes.nix nix/packages/herdr-plugins/hashes.nix</code> in the checkout, commit, then <code>highwind-switch --base</code> <i>checkout</i> (or <code>highwind-switch</code> once the machine&rsquo;s flake locks that commit). <code>highwind.herdrPlugins.enable = false</code> turns this off.</li>
       <li><b>Sounds:</b> herdr's done and request events play herdr's built-in sounds. Toasts are shown by herdr itself.</li>
       <li><b>Restore:</b> agents resume after a server restart (<code>resume_agents_on_restore</code>), and pane scrollback is kept (<code>pane_history</code>).</li>
       <li><b>Look:</b> solarized theme, no outer pane borders, a Claude login warning (only within a day of expiry), a ZOOM pill (while zoomed), hostname and time at the right of the tab bar.</li>
@@ -326,6 +327,24 @@ herdr-plugins update [&lt;plugin&gt;... | &lt;plugin&gt; &lt;sha&gt;]  # the use
       <li><b>Agents:</b> they may run <code>status</code>, <code>check</code> and <code>review</code>, and never change a pin or what is installed (see <code>CLAUDE.md</code>). To check a worktree's pins, run that worktree's own <code>herdr/.local/bin/herdr-plugins</code> by path; only <code>update</code> refuses to run from a worktree.</li>
     </ul>
     <p>After editing <code>config.toml</code>, run <code>herdr config check</code> before reloading with <kbd>prefix</kbd> <kbd>shift+r</kbd>. The check is what catches mistakes; a reload on its own can report success for a config that has problems.</p>
+  </section>
+
+  <section id="sandbox">
+    <h2>Testing a change in the sandbox</h2>
+    <p><code>herdr-sandbox</code> runs a herdr server and client in a throwaway <code>HOME</code> filled from this checkout's Nix build, so a change to <code>config.toml</code>, the scripts or the summarizer can be tried without touching your running herdr. It needs a machine with Nix. Run it from the checkout:</p>
+<pre>nix run .#herdr-sandbox                                 # server and client, the plugins linked from the build; on exit the server stops and HOME is deleted
+nix run .#herdr-sandbox -- --with-plugins               # install the pinned plugins with herdr's own installer instead, as bootstrap.sh does (needs the network)
+nix run .#herdr-sandbox -- --summarizer                 # link the summarizer plugin, run dry
+nix run .#herdr-sandbox -- --no-attach -- &lt;command...&gt;  # start the server, run one command, stop; exits with its status
+nix run .#herdr-sandbox -- --keep                       # leave the throwaway HOME behind; its path is printed</pre>
+    <ul class="plain">
+      <li><b>Isolated:</b> the new <code>HOME</code> is a directory under <code>/tmp</code>. herdr's socket, config, state, logs and plugin registry are all inside it, and so are tmux's socket directory, <code>TMPDIR</code> and <code>XDG_RUNTIME_DIR</code>. It refuses to start when the new <code>HOME</code> is your real home, or when herdr would use a socket outside it. Programs start under <code>env -i</code>, with only the build's tools and scripts on <code>PATH</code>, so nothing from your own shell environment leaks in.</li>
+      <li><b>Not isolated:</b> it runs as you and can read the rest of the disk, and the network is open. It keeps files and sockets apart; it is not a security boundary.</li>
+      <li><b>The summarizer runs dry.</b> With <code>--summarizer</code>, <code>HERDR_SUMMARIZER_DRY=1</code> is set before the server starts, so a pass makes no model calls. Claude Code is not on the sandbox's <code>PATH</code> either.</li>
+      <li><b>The files are copies.</b> Editing <code>~/.config/herdr/config.toml</code> inside the sandbox changes nothing in the repo. Edit the checkout and start a new sandbox. A new file is seen only once git tracks it (<code>git add -N</code> is enough), because Nix builds from tracked files.</li>
+      <li><b>Without the network:</b> the flake check <code>herdr-headless</code> starts a herdr server, links the summarizer and checks its hook runs, all in Nix's build sandbox (see <code>test/README.md</code>).</li>
+      <li><b>Agents</b> may run <code>herdr-sandbox</code> with any flag, and never test a herdr change against your running herdr (see <code>CLAUDE.md</code>). <code>nix run .#sandbox</code> is the same without herdr: an interactive zsh, or one command, in a throwaway <code>HOME</code>.</li>
+    </ul>
   </section>
 
   <section id="trouble">
@@ -362,7 +381,7 @@ herdr-plugins update [&lt;plugin&gt;... | &lt;plugin&gt; &lt;sha&gt;]  # the use
     </ul>
   </section>
 
-  <footer>Source of truth is the code: <code>herdr/.config/herdr/config.toml</code>, <code>herdr/.local/bin/herdr-summarize</code> (its header and <code>help</code> text) and <code>herdr-summarizer/</code>, and for the plugins <code>bootstrap.sh</code> and <code>herdr/.local/bin/herdr-plugins</code> (its header and <code>help</code> text). Update this page when those change.</footer>
+  <footer>Source of truth is the code: <code>herdr/.config/herdr/config.toml</code>, <code>herdr/.local/bin/herdr-summarize</code> (its header and <code>help</code> text) and <code>herdr-summarizer/</code>, and for the plugins <code>bootstrap.sh</code> and <code>herdr/.local/bin/herdr-plugins</code> (its header and <code>help</code> text), and for the sandbox <code>nix/packages/sandbox.nix</code>. Update this page when those change.</footer>
 </main>
 </body>
 </html>

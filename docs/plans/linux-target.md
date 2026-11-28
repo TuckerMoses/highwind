@@ -98,7 +98,7 @@ one line per core step (`pass`/`fail` and why), and the `validate.sh` output. `t
   the native guest and `-accel tcg` for the emulated one, user-mode networking with SSH forwarded to a free
   local port, no display. A cloud-init NoCloud seed creates one user with passwordless sudo and a per-run SSH
   key. Nothing in the guest is shared with the host filesystem.
-- Code under test: `git bundle` of `HEAD` copied in over SSH and cloned to `~/dotfiles` in the guest. No push
+- Code under test: `git bundle` of `HEAD` copied in over SSH and cloned to `~/highwind` in the guest. No push
   is needed, nothing is stowed from the host into the guest.
 - Unattended and resumable: core steps record completion in the guest; `--resume <run-dir>` reboots the kept
   overlay and continues. `--keep` leaves the guest for inspection. Timeouts are generous for the emulated

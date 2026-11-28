@@ -68,7 +68,7 @@ Read at the pinned commit `bb71050caa5d3a0b1a414527783eb7a772447f9f` (release v0
 - `~/.config/herdr/plugins/config/persiyanov.reviewr/` will be created by stow.
 
 ## Trial in git and jj repos (Phase 7, before docs)
-Try in `~/dotfiles` (git) and `~/Vault` (colocated jj+git) and `~/aios/lib` (jj only, no `.git`). Expected: git works,
+Try in `~/highwind` (git) and `~/Vault` (colocated jj+git) and `~/aios/lib` (jj only, no `.git`). Expected: git works,
 colocated probably works through its git repo, jj-only does not. Record the result in `docs/herdr.html`; if jj
 repos do not work, it ships for git and the guide says so.
 

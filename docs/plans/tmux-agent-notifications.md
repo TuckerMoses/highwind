@@ -12,7 +12,7 @@ When Claude Code finishes in any tmux pane, send a macOS desktop notification th
 ## Context
 - macOS, Ghostty 1.3.1, tmux 3.6a
 - User runs multiple Claude Code agents across tmux panes simultaneously
-- Dotfiles repo at `~/dotfiles`, managed with GNU Stow
+- Dotfiles repo at `~/highwind`, managed with GNU Stow
 
 ## Architecture
 

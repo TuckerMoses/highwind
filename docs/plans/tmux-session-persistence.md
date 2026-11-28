@@ -12,12 +12,12 @@ Persist tmux sessions (windows, panes, layout, working directories) across reboo
 ## Context
 - tmux 3.6a, TPM already configured in `.tmux.conf`
 - User runs multiple panes with Claude Code agents, neovim, and shells
-- Dotfiles repo at `~/dotfiles`, managed with GNU Stow
+- Dotfiles repo at `~/highwind`, managed with GNU Stow
 
 ## Implementation Steps
 
 ### 1. Install tmux-resurrect via TPM
-Add to `~/dotfiles/tmux/.tmux.conf` before the `run '~/.tmux/plugins/tpm/tpm'` line:
+Add to `~/highwind/tmux/.tmux.conf` before the `run '~/.tmux/plugins/tpm/tpm'` line:
 
 ```tmux
 set -g @plugin 'tmux-plugins/tmux-resurrect'

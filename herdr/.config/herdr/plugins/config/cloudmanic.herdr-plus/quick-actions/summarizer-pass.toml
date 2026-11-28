@@ -1,4 +1,4 @@
-# herdr-plus quick action (prefix+space) — stowed from ~/dotfiles/herdr.
+# herdr-plus quick action (prefix+space) — stowed from ~/highwind/herdr.
 # One herdr-summarize pass by hand: sidebar labels and descriptions update now, not at the next turn end.
 name = "Summarizer pass"
 description = "herdr-summarize: relabel sessions now (makes model calls; takes a while)"

@@ -8,12 +8,24 @@
 #   herdr-plugins status                   pinned / installed / upstream HEAD / commits behind
 #   herdr-plugins check                    offline: exit 1 when an installed plugin is off its pin
 #   herdr-plugins review <plugin> [<ref>]  shows what changed, pin..ref (default: upstream HEAD); read-only
-#   herdr-plugins update [<plugin>... | <plugin> <sha>]  the user's: review, ask, reinstall, bump the pin (no <plugin>: all, at HEAD)
+#   herdr-plugins update [--repo DIR] [<plugin>... | <plugin> <sha>]  the user's: review, ask, reinstall, bump the pin (no <plugin>: all, at HEAD)
+#   herdr-plugins sync                     sandbox only: install every pinned plugin at its pin, as bootstrap.sh does
 #   herdr-plugins help
 #
 # <plugin> is a repo (herdr-plus), owner/repo, or a plugin id (cloudmanic.herdr-plus).
 # For update, <sha> is 7 to 40 lowercase hex characters, the last argument, after exactly one <plugin>; a tag name is not accepted
 # (give the commit it points at).
+# HIGHWIND_DIR, when set, is the directory whose bootstrap.sh is read, instead of the checkout this script is linked from
+# (a Nix build sets it). update refuses unless it is the top of a git checkout. update --repo DIR edits DIR's bootstrap.sh
+# instead; without it, when HIGHWIND_DIR is the read-only copy a Nix build packaged, update uses the highwind checkout
+# ($HIGHWIND_CHECKOUT, else ~/highwind) and says so.
+# A plugin a Nix build provides (herdr lists it as a local link with a .highwind-pin file) counts as installed at the
+# commit that file names, for status, check and sync. update reviews it and moves its pin in bootstrap.sh without
+# reinstalling (herdr's installer must not replace a Nix build), then names the two commands that rebuild it there:
+# nix run .#herdr-plugin-hashes (the hashes the new pin needs) and highwind-switch.
+# sync runs only with HIGHWIND_SANDBOX=1 and a HOME other than the user's own (a sandbox's throwaway HOME). It installs each
+# pin with herdr plugin install --yes, needs the build tool bootstrap.sh requires for it (go, cargo), and fails on a missing
+# tool, a herdr plugin install line without a --ref pin, or an install that does not end at the pin.
 # review takes any ref GitHub resolves (a branch, a tag, a sha), and the commit it resolves to must be upstream's own: on the
 # default branch's history, or the commit a tag points at (GitHub also resolves commits that exist only in a fork). "Nothing
 # to review" is said when the target resolves to the pin's commit.
@@ -26,10 +38,10 @@
 # plugin's own code, which runs whenever herdr calls it. It does not scan for fetches or decide whether a change is acceptable.
 # Exit codes: 0 ok (review: it ran); 1 drift (check), a review target GitHub shows is not upstream's own, or an update that
 # failed (unreadable upstream, a <sha> that does not resolve or is not upstream's own, failed review, failed install or pin
-# write); 2 setup or other error (review: anything else, such as a failed GitHub call, so upstream's own could not be checked);
+# write), or a sync that failed (a missing pin or build tool, a failed install); 2 setup or other error, or a sync refused (review: anything else, such as a failed GitHub call, so upstream's own could not be checked);
 # 130 Ctrl-C, which stops review and update.
 # update is the user's: run it in a terminal at the main checkout (not a linked worktree), on a branch made there, through
-# the stowed ~/.local/bin/herdr-plugins; commit the pin bump after. <sha> moves that one plugin to a commit other than
+# the stowed (or, on a Nix home, the placed) ~/.local/bin/herdr-plugins; commit the pin bump after. <sha> moves that one plugin to a commit other than
 # upstream HEAD (a tagged release). It reinstalls a plugin installed off its pin at the pin.
 #
 # Reading review output (agents and people)
@@ -54,13 +66,17 @@ while [[ -L "$self" ]]; do
   link="$(readlink "$self")"
   case "$link" in /*) self="$link" ;; *) self="$(dirname "$self")/$link" ;; esac
 done
-REPO="$(cd "$(dirname "$self")/../../.." && pwd)"
+if [[ -n "${HIGHWIND_DIR:-}" ]]; then
+  REPO="$(cd "$HIGHWIND_DIR" 2>/dev/null && pwd)" || { echo "herdr-plugins: HIGHWIND_DIR=$HIGHWIND_DIR is not a directory" >&2; exit 2; }
+else
+  REPO="$(cd "$(dirname "$self")/../../.." && pwd)"
+fi
 BOOTSTRAP="$REPO/bootstrap.sh"
 PY=/usr/bin/python3; [[ -x "$PY" ]] || PY=python3
 # review parses manifests with a real TOML parser when one exists (Python 3.11+ tomllib)
 TOMLPY=""
-for p in python3.14 python3.13 python3.12 python3.11 python3 /usr/bin/python3; do
-  if command -v "$p" >/dev/null 2>&1 && "$p" -c 'import tomllib' 2>/dev/null; then TOMLPY="$(command -v "$p")"; break; fi
+for p in python3.14 python3.13 python3.12 python3.11 python3 "$PY"; do
+  if command -v "$p" >/dev/null 2>&1 && "$p" -I -c 'import tomllib' 2>/dev/null; then TOMLPY="$(command -v "$p")"; break; fi
 done
 
 die() { echo "herdr-plugins: $*" >&2; exit 2; }
@@ -75,20 +91,30 @@ usage() {
 
 # ── pins and installed state ─────────────────────────────────────────────────
 pins() {  # "<owner/repo> <sha>" per pinned plugin
-  [[ -f "$BOOTSTRAP" ]] || die "no bootstrap.sh at $REPO (is this script linked from the dotfiles checkout?)"
+  [[ -f "$BOOTSTRAP" ]] || die "no bootstrap.sh at $REPO (is this script linked from the highwind checkout?)"
   sed -n 's/^[[:space:]]*herdr plugin install \([^ ]*\) --ref \([0-9a-f]\{7,40\}\).*/\1 \2/p' "$BOOTSTRAP"
 }
 
-# "<owner/repo> <plugin id> <resolved commit>" per installed GitHub plugin; fails when herdr can't list.
+# "<owner/repo> <plugin id> <resolved commit> <github|nix>" per installed GitHub plugin, and per plugin
+# a Nix build provides (herdr lists it as a local link; the build writes "<owner/repo> <commit>" into
+# .highwind-pin in its root). Fails when herdr can't list.
 installed() {
   local json
   have herdr || return 1
   json="$(herdr plugin list --json 2>/dev/null)" || return 1
-  "$PY" -c 'import json, sys
+  "$PY" -I -c 'import json, os, sys
 for p in json.loads(sys.argv[1])["result"]["plugins"]:
     s = p.get("source", {})
     if s.get("kind") == "github":
-        print("%s/%s %s %s" % (s.get("owner"), s.get("repo"), p.get("plugin_id", "?"), s.get("resolved_commit", "?")))' "$json"
+        print("%s/%s %s %s github" % (s.get("owner"), s.get("repo"), p.get("plugin_id", "?"), s.get("resolved_commit", "?")))
+    elif s.get("kind") == "local" and p.get("plugin_root"):
+        try:
+            with open(os.path.join(p["plugin_root"], ".highwind-pin")) as f:
+                w = f.read().split()
+        except OSError:
+            continue
+        if len(w) == 2:
+            print("%s %s %s nix" % (w[0], p.get("plugin_id", "?"), w[1]))' "$json"
 }
 
 lookup() {  # <installed list> <owner/repo> <field 2|3>
@@ -212,7 +238,7 @@ review_text() {  # <owner/repo> <pin> <target ref>
   elif (( urc != 0 )); then
     die "could not check whether ${target:0:7} ($3) is upstream's own: a GitHub API call or git ls-remote of $1 failed; not reviewed"
   fi
-  "${TOMLPY:-$PY}" - "$1" "$pin" "$target" <<'PY' || prc=$?
+  "${TOMLPY:-$PY}" -I - "$1" "$pin" "$target" <<'PY' || prc=$?
 import builtins, difflib, json, os, posixpath, re, subprocess, sys, unicodedata, urllib.parse
 repo, pin, target = sys.argv[1:4]
 TIMEOUT = 90       # seconds per gh call
@@ -629,14 +655,31 @@ cmd_update() {
   # update is the user's. Piped input cannot pass this check and the confirmations are read from the
   # terminal, not stdin. An agent that spawns a pty is stopped by CLAUDE.md, not by this.
   [[ -t 0 && -t 1 ]] || die "update needs a terminal; the user runs it"
+  # The checkout whose bootstrap.sh moves. A Nix build's wrapper points HIGHWIND_DIR at a read-only store copy of
+  # bootstrap.sh; the pins are then moved in a checkout of highwind itself (not the machine's flake, which only
+  # takes highwind as an input), which is named, not guessed at.
+  if [[ "${1:-}" == --repo ]]; then
+    [[ -n "${2:-}" ]] || die "--repo needs a directory"
+    REPO="$(cd "$2" 2>/dev/null && pwd)" || die "--repo $2 is not a directory"
+    shift 2
+  elif [[ "$(cd "$REPO" && pwd -P)" == /nix/store/* ]]; then
+    local co="${HIGHWIND_CHECKOUT:-$HOME/highwind}"
+    REPO="$(cd "$co" 2>/dev/null && pwd)" || die "the pins here are a read-only Nix copy, and $co (\$HIGHWIND_CHECKOUT, else ~/highwind) is not a directory; give the highwind checkout with --repo DIR"
+    echo "herdr-plugins: the pins here are a read-only Nix copy; moving them in $REPO (the highwind checkout; --repo DIR for another)"
+  fi
+  BOOTSTRAP="$REPO/bootstrap.sh"
   # In a linked worktree update would reinstall on the live machine and rewrite a bootstrap.sh that
   # goes away with the worktree. status, check and review read only, so they work from one.
   local gdir cdir
   gdir="$(cd "$REPO" && cd "$(git rev-parse --git-dir 2>/dev/null)" 2>/dev/null && pwd -P)" || gdir=""
   cdir="$(cd "$REPO" && cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd -P)" || cdir=""
   [[ -z "$gdir" || "$gdir" == "$cdir" ]] || die "$REPO is a linked git worktree. update edits bootstrap.sh and reinstalls on the live machine; the user runs it from the main checkout's stowed herdr-plugins (the first entry of 'git worktree list'); agents do not run it"
+  # A Nix build points HIGHWIND_DIR at a store directory holding bootstrap.sh alone: nothing to edit or commit there.
+  local top
+  top="$(cd "$REPO" && git rev-parse --show-toplevel 2>/dev/null)" || top=""
+  [[ -n "$top" && "$(cd "$top" && pwd -P)" == "$(cd "$REPO" && pwd -P)" ]] || die "$REPO is not a git checkout of highwind (HIGHWIND_DIR=${HIGHWIND_DIR:-unset}); update edits and commits bootstrap.sh, so the user runs it from the main checkout's stowed herdr-plugins"
   have gh || die "update needs the GitHub CLI (gh) to show what changed"
-  local inst repo pin head targets="" t id got moved="" failed="" rrc want=""
+  local inst repo pin head targets="" t id got moved="" nixmoved="" failed="" rrc want="" nix
   # An unreadable plugin list is not an empty one: update could otherwise move the pin of an installed plugin.
   inst="$(installed)" || die "herdr plugin list --json failed (is herdr installed and its server running?); update needs to know what is installed"
   # A last argument that is 7 to 40 hex characters, after exactly one plugin, is the commit to move that
@@ -659,9 +702,15 @@ cmd_update() {
   for repo in $targets; do
     pin="$(pins | awk -v r="$repo" '$1 == r { print $2; exit }')"
     id="$(lookup "$inst" "$repo" 2)"; got="$(lookup "$inst" "$repo" 3)"
+    # A Nix build placed this one: herdr's installer must not replace it. Its pin moves in bootstrap.sh only, and
+    # the build follows through hashes.nix and highwind-switch (named at the end).
+    nix=0; [[ "$(lookup "$inst" "$repo" 4)" == nix ]] && nix=1
+    if (( nix )) && [[ "$got" != "$pin"* ]]; then
+      echo "$repo: the Nix build here is at ${got:0:7} but bootstrap.sh pins ${pin:0:7}: run highwind-switch to rebuild it at the pin"
+    fi
     # Installed at a commit other than its pin: the pin is the reviewed state, so put the install back
     # on it (no review) before looking at anything newer.
-    if [[ -n "$id" && "$got" != "$pin"* ]]; then
+    if (( ! nix )) && [[ -n "$id" && "$got" != "$pin"* ]]; then
       echo
       confirm "$repo is installed at ${got:0:7} but bootstrap.sh pins ${pin:0:7}. Reinstall it at the pin?" || { echo "$repo: left at ${got:0:7}"; continue; }
       if reinstall "$repo" "$id" "$got" "$pin"; then
@@ -683,6 +732,13 @@ cmd_update() {
     elif (( rrc != 0 )); then echo "$repo: review failed; left at ${pin:0:7}"; failed="$failed $repo"; continue; fi
     echo
     confirm "Pin $repo at ${head:0:7}?" || { echo "$repo: left at ${pin:0:7}"; continue; }
+    if (( nix )); then
+      if set_pin "$repo" "$pin" "$head"; then
+        moved="$moved $repo"; nixmoved="$nixmoved $repo"
+        echo "$repo: bootstrap.sh now pins ${head:0:7}; the Nix build here moves at the next highwind-switch (below)"
+      else failed="$failed $repo"; fi
+      continue
+    fi
     if [[ -z "$id" ]]; then
       if set_pin "$repo" "$pin" "$head"; then
         moved="$moved $repo"
@@ -709,11 +765,62 @@ cmd_update() {
     echo; git -C "$REPO" --no-pager diff -- bootstrap.sh
     echo
     echo "Commit bootstrap.sh in $REPO."
+    # Nix builds the plugins from these pins too, and stops on a pin hashes.nix has no entry for.
+    if [[ -f "$REPO/nix/packages/herdr-plugins/hashes.nix" ]]; then
+      echo "Nix builds these plugins from the same pins. On a machine with Nix, in $REPO, refresh their hashes and commit"
+      echo "nix/packages/herdr-plugins/hashes.nix with bootstrap.sh:"
+      echo "    nix run .#herdr-plugin-hashes > /tmp/hashes.nix && mv /tmp/hashes.nix nix/packages/herdr-plugins/hashes.nix"
+      if [[ -n "$nixmoved" ]]; then
+        echo "Then rebuild the Nix-provided plugins here (${nixmoved# }) at their new pins:"
+        echo "    highwind-switch --base $REPO   (or highwind-switch alone, once the machine's flake locks this commit)"
+      fi
+    fi
     if [[ " $moved " == *" cloudmanic/herdr-plus "* ]]; then
       echo "herdr-plus moved: re-read its config rules at the new pin, then update them and HERDR_PLUS_RULES_AT in validate.sh (check_herdr_plus_config)."
     fi
   fi
   [[ -z "$failed" ]] || return 1
+}
+
+# ── sync (sandbox only) ──────────────────────────────────────────────────────
+# A Nix-built home never runs bootstrap.sh, so this installs its pins there. It writes into HOME's herdr
+# config, so it runs only where a sandbox has made a throwaway HOME.
+passwd_home() {  # this user's home from the user database, not from $HOME
+  local u; u="$(id -un)"
+  if have getent; then getent passwd "$u" | cut -d: -f6
+  elif have dscl; then dscl . -read "/Users/$u" NFSHomeDirectory 2>/dev/null | sed -n 's/^NFSHomeDirectory: //p'
+  fi
+}
+
+canon() { (cd "$1" 2>/dev/null && pwd -P) || printf '%s\n' "$1"; }
+
+cmd_sync() {
+  local ph pinned nlines repo pin tool got failed=""
+  [[ "${HIGHWIND_SANDBOX:-}" == 1 ]] || die "sync refused: it installs plugins into HOME and runs only in a sandbox (HIGHWIND_SANDBOX=1, set by nix run .#sandbox and .#herdr-sandbox)"
+  ph="$(passwd_home || true)"
+  [[ -n "$ph" ]] || die "sync refused: could not read this user's home from the user database to compare with HOME"
+  [[ -n "${HOME:-}" && "$(canon "$HOME")" != "$(canon "$ph")" ]] || die "sync refused: HOME (${HOME:-unset}) is this user's real home; it runs only in a sandbox's throwaway HOME"
+  have herdr || die "sync needs herdr on PATH"
+  pinned="$(pins)"
+  # Every install line must be a pin: one the parser cannot read would otherwise be left out without a word.
+  nlines="$(grep -c '^[[:space:]]*herdr plugin install ' "$BOOTSTRAP" || true)"
+  if [[ -z "$pinned" ]]; then echo "herdr-plugins: no pinned herdr plugin install line in $BOOTSTRAP" >&2; return 1; fi
+  if (( $(wc -l <<<"$pinned") != nlines )); then
+    echo "herdr-plugins: $BOOTSTRAP has $nlines herdr plugin install lines but $(wc -l <<<"$pinned" | tr -d ' ') with a --ref pin; nothing installed" >&2
+    return 1
+  fi
+  # The list is on fd 3, so a herdr that reads stdin cannot swallow the rest of it.
+  while read -r repo pin <&3; do
+    tool="$(needs_tool "$repo")"
+    if [[ -n "$tool" ]] && ! have "$tool"; then echo "$repo: not installed: bootstrap.sh needs $tool for it and $tool is not on PATH"; failed+=" $repo"; continue; fi
+    got="$(lookup "$(installed || true)" "$repo" 3)"
+    if [[ -n "$got" && "$got" == "$pin"* ]]; then echo "$repo: already at its pin ${pin:0:7}"; continue; fi
+    # herdr can exit 0 without installing (herdr-plugins' reinstall notes it), so the list must show the pin after.
+    if herdr plugin install "$repo" --ref "$pin" --yes && got="$(lookup "$(installed || true)" "$repo" 3)" && [[ -n "$got" && "$got" == "$pin"* ]]; then
+      echo "$repo: installed at its pin ${pin:0:7}"
+    else echo "$repo: install at ${pin:0:7} FAILED (herdr plugin install failed, or herdr does not list it at the pin)"; failed+=" $repo"; fi
+  done 3<<<"$pinned"
+  [[ -z "$failed" ]] || { echo "herdr-plugins: sync failed for:$failed" >&2; return 1; }
 }
 
 # ── main ─────────────────────────────────────────────────────────────────────
@@ -722,6 +829,7 @@ case "${1:-help}" in
   check) shift; cmd_check "$@" ;;
   review) shift; cmd_review "$@" ;;
   update) shift; cmd_update "$@" ;;
+  sync) shift; cmd_sync "$@" ;;
   help|-h|--help) usage ;;
   *) usage >&2; exit 2 ;;
 esac

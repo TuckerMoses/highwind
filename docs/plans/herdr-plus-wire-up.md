@@ -32,13 +32,13 @@ Facts read from the installed source (`config.go`, `README.md`, `herdr-plugin.to
    stays real). New files under `herdr/.config/herdr/plugins/config/cloudmanic.herdr-plus/`:
    - `config.toml`: `[projects] placement = "popup"`, `[quick_actions] placement = "popup"` (leave the tiled layout
      alone, like the lazygit/lazyjj popups). No `branch_prefix`; branch prefixes are not a convention here.
-   - `projects/dotfiles.toml` (`~/dotfiles`: claude, lazygit, shell), `projects/claude-materia.toml`
+   - `projects/dotfiles.toml` (`~/highwind`: claude, lazygit, shell), `projects/claude-materia.toml`
      (`~/claude-materia`: claude, lazygit, shell), `projects/vault.toml` (`~/Vault`: claude, lazyjj, shell),
      `projects/aios.toml` (`~/aios`: claude, shell). Four, not every directory. Tabs start `claude` (plain `claude`,
      no extra flags), and use lazygit or lazyjj according to the repo's VCS.
    - `worktrees/dotfiles.toml` and `worktrees/claude-materia.toml` (repo match on basename; tabs claude, lazygit,
      shell). No wildcard layout: a wildcard would fire in every repo, including ones herdr-reviewr also auto-opens in.
-   - `quick-actions/`: `validate-dotfiles.toml` (`~/dotfiles/validate.sh -q`), `reload-herdr.toml`
+   - `quick-actions/`: `validate-dotfiles.toml` (`~/highwind/validate.sh -q`), `reload-herdr.toml`
      (`herdr server reload-config`), `summarizer-pass.toml` (`herdr-summarize pass`, only meaningful with the opt-in
      plugin). Each a `command` action; check the exact action-file schema against the installed `quickactions.go`.
 2. `herdr/.config/herdr/config.toml`: in the keys area (after the popups, **before** the
