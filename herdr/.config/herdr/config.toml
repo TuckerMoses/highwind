@@ -1,4 +1,4 @@
-# herdr configuration — stowed from ~/dotfiles/herdr (no-folding: the directory also holds sockets and logs)
+# herdr configuration — stowed from ~/highwind/herdr (no-folding: the directory also holds sockets and logs)
 # Reload: prefix+shift+r, or `herdr server reload-config`. Validate: `herdr config check`.
 
 onboarding = false
@@ -35,14 +35,14 @@ auto_switch = false
 [keys]
 prefix = "ctrl+b"
 
-# Splits: tmux defaults (% and ") plus the | from .tmux.conf
+# Splits: tmux defaults (% and ") plus |
 split_vertical   = ["prefix+v", "prefix+percent", "prefix+|", "prefix+shift+backslash"]
 split_horizontal = ['prefix+minus', 'prefix+"', 'prefix+shift+quote']
 
 # Zoom: prefix z (default) and a direct ctrl+z (costs shell job-suspend inside herdr panes)
 zoom = ["prefix+z", "ctrl+z"]
 
-# Tabs = tmux windows: prefix n is NEW tab (tucker's habit); next/previous move to ctrl+n / ctrl+p
+# Tabs = tmux windows: prefix n is NEW tab (the owner's habit); next/previous move to ctrl+n / ctrl+p
 new_tab      = ["prefix+c", "prefix+n"]
 next_tab     = "prefix+ctrl+n"
 previous_tab = "prefix+ctrl+p"
@@ -55,7 +55,7 @@ settings         = "prefix+shift+s"
 switch_workspace = ["prefix+shift+1..9", "ctrl+1..9"]   # ctrl+N jumps workspaces without the prefix
 detach           = ["prefix+q", "prefix+d"]
 
-# Resize on prefix H/J/K/L (tmux .conf); swap moves to shift+arrows
+# Resize on prefix H/J/K/L (as the old tmux config had it); swap moves to shift+arrows
 resize_pane_left  = "prefix+shift+h"
 resize_pane_down  = "prefix+shift+j"
 resize_pane_up    = "prefix+shift+k"
@@ -96,7 +96,7 @@ command = "vim-herdr-navigation.right"
 
 # Recent agent sessions: decisions first, then hottest, with full descriptions
 # (herdr-recent + herdr-summarize from this package; descriptions need the opt-in
-# plugin linked by ~/dotfiles/herdr-summarizer/install.sh). Guide: docs/herdr.html
+# plugin linked by ~/highwind/herdr-summarizer/install.sh). Guide: docs/herdr.html
 [[keys.command]]
 key = "prefix+a"
 type = "popup"

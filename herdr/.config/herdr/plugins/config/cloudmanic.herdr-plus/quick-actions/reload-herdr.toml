@@ -1,4 +1,4 @@
-# herdr-plus quick action (prefix+space) — stowed from ~/dotfiles/herdr.
+# herdr-plus quick action (prefix+space) — stowed from ~/highwind/herdr.
 name = "Reload herdr config"
 description = "herdr server reload-config (same as prefix+shift+r)"
 type = "command"

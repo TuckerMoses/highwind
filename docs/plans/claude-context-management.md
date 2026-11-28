@@ -13,7 +13,7 @@ Make CLAUDE.md (working memory) and supporting context files available globally 
 Today, CLAUDE.md only works if it lives in the repo you're currently working in, or in `~/.claude/`. If you manage context in a separate repo (like `agent_management`), none of that context is available when you start a Claude Code session in another project. Cowork sessions have the same issue — they only see what's in the selected workspace folder.
 
 ## Context
-- Dotfiles repo at `~/dotfiles`, managed with GNU Stow
+- Dotfiles repo at `~/highwind`, managed with GNU Stow
 - Stow packages mirror `$HOME` — a `claude/` package would symlink files into `~/.claude/`
 - Claude Code reads `~/.claude/CLAUDE.md` as global context for all sessions
 - `agent_management` repo currently holds CLAUDE.md, TASKS.md, and a `memory/` directory
@@ -41,7 +41,7 @@ Start with the current content:
 # Memory
 
 ## Me
-Tucker, Engineer. Prefers terminal workflows. Uses Claude Code, Cowork, and chat sessions.
+The owner, an engineer. Prefers terminal workflows. Uses Claude Code, Cowork, and chat sessions.
 
 ## People
 | Who | Role |
@@ -74,14 +74,14 @@ for pkg in tmux zsh ghostty starship claude; do
 ### 4. Stow the package
 
 ```bash
-cd ~/dotfiles && stow claude
+cd ~/highwind && stow claude
 ```
 
 Verify the symlink:
 
 ```bash
 ls -la ~/.claude/CLAUDE.md
-# Should point to ~/dotfiles/claude/.claude/CLAUDE.md
+# Should point to ~/highwind/claude/.claude/CLAUDE.md
 ```
 
 ### 5. Handle per-repo overrides
@@ -95,14 +95,14 @@ No changes needed to existing repos. They keep their own CLAUDE.md for repo-spec
 
 ### 6. Test
 
-- `cd ~/dotfiles && stow claude`
+- `cd ~/highwind && stow claude`
 - Open a Claude Code session in a random repo (not `dotfiles` or `agent_management`)
 - Ask Claude something that requires context from the global CLAUDE.md (e.g., "what theme do I use?")
 - Verify it knows the answer from the global context
 
 ### 7. Ongoing maintenance
 
-Edit `~/dotfiles/claude/.claude/CLAUDE.md` directly (the symlink means changes apply immediately, just like all other Stow-managed configs). Use the productivity skill's `/productivity:memory-management` command in Cowork sessions to update it interactively.
+Edit `~/highwind/claude/.claude/CLAUDE.md` directly (the symlink means changes apply immediately, just like all other Stow-managed configs). Use the productivity skill's `/productivity:memory-management` command in Cowork sessions to update it interactively.
 
 ## What This Doesn't Solve
 
