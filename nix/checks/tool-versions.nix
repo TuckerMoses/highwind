@@ -1,7 +1,7 @@
 # tool-versions (docs/design/nix-dotfiles.md, section 7): the tools are at or above the floors the
 # repo depends on, the tuicr package pins the release bootstrap.sh pins, by its own literals, and
 # the herdr plugin packages build the commits bootstrap.sh pins, with a hashes.nix entry for
-# exactly those commits.
+# exactly those commits, and the herdr and tuicr skills are pinned to the versions of those tools.
 { pkgs, nixpkgs }:
 let
   lib = pkgs.lib;
@@ -49,6 +49,22 @@ let
     keys = lib.attrNames (pluginHashes.${pin.repo} or { });
   }) data.herdrPlugins;
   strayRepos = lib.subtractLists (map (p: p.repo) data.herdrPlugins) (lib.attrNames pluginHashes);
+
+  # ── skills against the tools ─────────────────────────────────────────────
+  # highwind.skills links the herdr and tuicr skills from inputs pinned by tag (flake.nix). The tag
+  # is read from the lock file, and must be the version of the package the base installs, so a
+  # bump of either cannot leave the other behind.
+  lock = builtins.fromJSON (builtins.readFile (root + "/flake.lock"));
+  skillTags = {
+    herdr-skills = {
+      tool = "herdr";
+      version = d.herdr.version;
+    };
+    tuicr-skills = {
+      tool = "tuicr";
+      version = d.tuicr.version;
+    };
+  };
 
   # The Nix side minus the checks: none of it may read bootstrap-data.nix, except the herdr
   # plugin sources, which take their pins from bootstrap.sh by design (bootstrap.sh is where a pin
@@ -104,6 +120,21 @@ pkgs.runCommand "check-tool-versions" { } ''
   hits=$(grep -rln 'bootstrap-data' ${nixSide} || true)
   [ -z "$hits" ] || fail "bootstrap-data.nix is read outside the checks: $hits"
   echo "tuicr: nix/packages/tuicr.nix hard-codes its pins; only the checks and the herdr plugin sources read bootstrap-data.nix"
+
+  # ── skills against the tools ─────────────────────────────────────────────
+  ${lib.concatStrings (
+    lib.mapAttrsToList (
+      input: t:
+      let
+        tag = lock.nodes.${input}.original.ref or "(none)";
+      in
+      ''
+        [ "${tag}" = "v${t.version}" ] \
+          || fail "flake input ${input} is pinned to ${tag}, but the base installs ${t.tool} ${t.version}: set its tag to v${t.version} in flake.nix and run nix flake lock"
+        echo "${input}: tag ${tag} is the ${t.tool} version the base installs"
+      ''
+    ) skillTags
+  )}
 
   # ── herdr plugins against bootstrap.sh ───────────────────────────────────
   [ ${toString (lib.length pluginPkgs)} = ${toString (lib.length data.herdrPlugins)} ] \

@@ -99,7 +99,8 @@ Anything Home Manager can do may be added here (`home.file`, `home.packages`, `p
 `~/.claude/skills/<name>` (the only place the module knows a harness's directory, so another
 harness is one line there). A source is a folder with a `SKILL.md` (one skill) or a
 `.claude-plugin/plugin.json` (a plugin of skills; Claude Code loads it as `<name>@skills-dir`).
-Only skills load this way, not a plugin's hooks, agents, commands or MCP servers. An entry with
+Only a plugin's skills are relied on; whether its hooks, agents, commands and MCP servers load from a
+link is not established, so do not link a plugin for them. An entry with
 neither file is refused when the closure is evaluated. In store mode every link is a read-only
 store link; in checkout mode highwind's own skills link into `highwind.checkout`. A path that
 exists and is not a Home Manager link stops the switch: move it away first (on a machine where

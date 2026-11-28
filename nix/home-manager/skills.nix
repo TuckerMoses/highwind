@@ -15,7 +15,8 @@ let
   checkoutMode = cfg.linkMode == "checkout";
 
   # Where each harness reads skills, relative to $HOME. This is the only place that knows: a new
-  # harness is one line here, and no closure changes. (Codex and pi read ~/.agents/skills.)
+  # harness is one line here, and no closure changes. (Per their documentation, Codex and pi also
+  # read ~/.agents/skills; not tested here.)
   harnessDirs = [ ".claude/skills" ];
 
   # What the entry is: a skill folder (SKILL.md) or a plugin folder (.claude-plugin/plugin.json,
@@ -46,8 +47,9 @@ in
     description = ''
       Agent skills to link under each harness's skills directory (today `~/.claude/skills`), by
       name. A source is a folder holding `SKILL.md` (one skill) or `.claude-plugin/plugin.json` (a
-      plugin of skills; Claude Code loads it as `<name>@skills-dir`). Only skills load this way:
-      a linked plugin's hooks, agents, commands and MCP servers are not part of it.
+      plugin of skills; Claude Code loads it as `<name>@skills-dir`). Only the skills of a linked
+      plugin are relied on here; whether its hooks, agents, commands and MCP servers also load is
+      not established, so do not link a plugin for them.
 
       The base fills in skills for the tools it installs (herdr, tuicr) and for its own project
       skills (add-machine-closure, install-nixos), all enabled; set `enable = false` on one to
