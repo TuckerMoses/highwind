@@ -97,6 +97,9 @@ let
   # Never fails the activation.
   pluginDir = ".local/share/highwind/herdr-plugins";
   herdrPlugins = d.herdr-plugins.plugins;
+
+  # ── Package lists ──────────────────────────────────────────────────────────
+  lists = import ../lib/package-lists.nix { inherit lib; } pkgs cfg.packageLists;
   herdrPluginLinks = ''
     highwindHerdrPlugins() {
       local list id want kind got
@@ -179,6 +182,34 @@ in
         Off, none is placed or linked; turning it off later does not unlink the ones herdr has.
       '';
     };
+    packageLists = lib.mkOption {
+      type = lib.types.listOf lib.types.path;
+      default = [ ];
+      example = lib.literalExpression "[ ../packages/common.txt ../packages/hardware.txt ]";
+      description = ''
+        Plain-text files, one nixpkgs attribute path per line (ripgrep, python312Packages.grip),
+        `#` comments allowed; every package they name is added to home.packages. An attribute
+        nixpkgs lacks fails the evaluation, naming the file and line; a package not available on
+        this system is skipped with a warning. highwind-pkg edits these files.
+      '';
+    };
+    direnv.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        direnv with nix-direnv, for per-project dev shells (`use flake` in a project's .envrc).
+        The repo's .zshrc runs its hook; a bash user adds the hook line to ~/.bashrc
+        (docs/machine-closures.md).
+      '';
+    };
+    nixFlakes.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Enable Nix's nix-command and flakes features for this user, in ~/.config/nix/nix.conf.
+        Turn it off where that file is kept by hand: Home Manager stops at an existing one.
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -195,14 +226,37 @@ in
         assertion = !checkoutMode || cfg.interactiveShell == null;
         message = ''highwind.interactiveShell needs highwind.linkMode = "store": it places edited copies of herdr's and Ghostty's configs.'';
       }
-    ];
+    ]
+    ++ map (message: {
+      assertion = false;
+      message = "highwind.packageLists: ${message}";
+    }) lists.errors;
+    warnings = map (w: "highwind.packageLists: ${w}") lists.warnings;
 
     home.packages = [
       tools
       scripts
       d.highwind-switch
+      d.highwind-pkg
       pkgs.nerd-fonts.jetbrains-mono
-    ];
+    ]
+    ++ lists.packages;
+
+    programs.direnv = lib.mkIf cfg.direnv.enable {
+      enable = true;
+      nix-direnv.enable = true;
+    };
+
+    # Home Manager writes nix.conf only for a named Nix, which it uses to validate the file and
+    # puts on the activation script's own PATH, never in home.packages: the machine's nix stays
+    # the one on the user's PATH. Under the NixOS module the host's nix.package wins.
+    nix = lib.mkIf cfg.nixFlakes.enable {
+      package = lib.mkDefault pkgs.nix;
+      settings.experimental-features = [
+        "nix-command"
+        "flakes"
+      ];
+    };
     # Linux finds the font through fontconfig. macOS apps (Ghostty among them) use Core Text,
     # which reads ~/Library/Fonts, where Home Manager copies the font of every package in
     # home.packages on Darwin by itself; fontconfig there would only add unused files.

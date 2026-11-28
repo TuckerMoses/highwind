@@ -97,7 +97,10 @@ nix run .#herdr-sandbox           # a herdr server and client in a throwaway HOM
 The Home Manager module (`homeManagerModules.default`) links configs either from the build (`store`
 mode: an edit needs a rebuild) or into a checkout (`checkout` mode: edits are live, as with Stow).
 `highwind.flake` names the machine's flake for `highwind-switch`, and `highwind-switch --base ~/highwind`
-builds that flake against a local checkout of this repo, to try a change before it is published. NixOS hosts
+builds that flake against a local checkout of this repo, to try a change before it is published.
+`highwind.packageLists` adds the packages a machine's flake lists in `packages/<name>.txt`, and
+`highwind-pkg add <attr>` edits such a list and switches, in place of `brew install`
+(`docs/machine-closures.md`, "Packages"). NixOS hosts
 can also turn the module on per user with `highwind.users` (see `nixos/README.md`).
 
 ## Adding a new config

@@ -10,8 +10,8 @@ highwind (public)                    a closure repo (private), e.g. ~/machinery
 ├── Home Manager module              ├── hosts/<host>/      a NixOS host: hardware, disk, the way in
 ├── NixOS modules (lifeline,         ├── home/<user>-<host>.nix   a user on one machine
 │   safe-rebuild, host-check, ...)   ├── agents/<host>/     that machine's global agent config
-├── checks, VM tests, fixtures       └── flake.lock         pins highwind (and through it nixpkgs)
-└── lib.mkHost, lib.mkHome
+├── checks, VM tests, fixtures       ├── packages/<name>.txt   package lists (see Packages)
+└── lib.mkHost, lib.mkHome           └── flake.lock         pins highwind (and through it nixpkgs)
 ```
 
 One closure repo per context that must not mix: personal machines in one, an employer's machines
@@ -85,12 +85,76 @@ Project-level instructions stay in each project's own `CLAUDE.md`.
   highwind.linkMode = "store";                                # configs come from the build
   highwind.flake = "${config.home.homeDirectory}/machinery";  # where highwind-switch finds this repo
   highwind.interactiveShell = pkgs.zsh;                       # optional: keep bash as the login shell
+  highwind.packageLists = [ ../packages/common.txt ../packages/hardware.txt ];   # see Packages
 
   home.file.".claude/CLAUDE.md".source = ../agents/myhost/CLAUDE.md;
 }
 ```
 
 Anything Home Manager can do may be added here (`home.file`, `home.packages`, `programs.*`).
+
+## Packages
+
+The command-line tools a person wants are personal, so their list lives in the closure; the
+mechanism lives in highwind. A list is a plain-text file, one nixpkgs attribute path per line:
+
+```
+# packages/common.txt
+ripgrep
+fd
+python312Packages.grip   # a trailing comment is fine
+```
+
+A line may start with `unstable.` (`unstable.uv`) to take that one tool from nixpkgs-unstable.
+Use it when the stable release is older than the version a machine already ran and the tool
+keeps state on disk: a tool that has upgraded its database or cache may refuse an older binary.
+
+- `packages/common.txt` holds what every machine of the closure gets; other files are per machine
+  or per purpose (`hardware.txt` for the tools of a machine with that hardware, say). Each user's
+  file names the lists it wants in `highwind.packageLists`.
+- Packages come from the nixpkgs the closure pins (through highwind's lock). An attribute nixpkgs
+  lacks stops the evaluation with the file and line; a package not built for this system
+  (its `meta.platforms`) is skipped with a warning, so one list can serve a Mac and a Linux
+  machine. Unfree packages stay refused, with nixpkgs' usual message.
+- Compilers and language runtimes do not belong here: they go in each project's own dev shell
+  (a `flake.nix` with a `devShell`, entered by direnv's `use flake`).
+
+`highwind-pkg` edits the lists and switches, the way `brew install` would. Never use
+`nix profile install` or `nix-env -i`: Home Manager owns the user's profile.
+
+```bash
+highwind-pkg add ripgrep fd            # check each in the pinned nixpkgs, add, highwind-switch
+highwind-pkg add nvtop --list hardware # packages/hardware.txt instead of common.txt
+highwind-pkg remove fd                 # delete the line, highwind-switch
+highwind-pkg list                      # what common.txt names
+highwind-pkg search ripgrep            # nix search in the pinned nixpkgs
+```
+
+It finds the closure as `highwind-switch` does, but with no `~/highwind` fallback (the base has
+no list). The list must already exist, be tracked by git and be read by the configuration;
+otherwise it says how to start one. An attribute is checked through the configuration itself
+(`homeConfigurations."<user>@<host>".pkgs`), so the answer matches what the switch builds. A
+sorted list stays sorted. If the switch fails, the list is put back as it was. It never commits:
+it ends with the `git -C <closure> commit` line to run after reviewing the change.
+`--no-switch` edits the list only; `--config` and `--flake` are as for `highwind-switch`.
+
+## Shells
+
+The Home Manager module also turns on, each with an option to turn it off:
+
+- `highwind.direnv.enable`: direnv with nix-direnv. The repo's `.zshrc` runs its hook.
+- `highwind.nixFlakes.enable`: `nix-command` and `flakes` in `~/.config/nix/nix.conf` (a NixOS
+  host enables both for the whole system already). Home Manager stops at an existing
+  `~/.config/nix/nix.conf` it did not place: move that file aside, or turn the option off.
+
+Home Manager never takes over `~/.bashrc` or `~/.bash_profile` (SSH logins depend on them). A
+user who logs in with bash adds these two lines to `~/.bashrc` for the shared aliases
+(`~/.config/highwind/aliases.sh`, also sourced by `.zshrc`) and direnv:
+
+```bash
+[ -r ~/.config/highwind/aliases.sh ] && . ~/.config/highwind/aliases.sh
+command -v direnv >/dev/null && eval "$(direnv hook bash)"
+```
 
 ### A host
 
@@ -124,6 +188,7 @@ What the base modules do, the install, the rebuild tools and the lockout drills:
 highwind-switch              # build and activate this user's environment (no root)
 highwind-switch --dry-run    # list what would change
 highwind-switch --rollback   # back one generation
+highwind-pkg add ripgrep     # add a package to packages/common.txt and switch (see Packages)
 safe-switch                  # on a NixOS host: the system; then safe-confirm from a NEW login
 ```
 

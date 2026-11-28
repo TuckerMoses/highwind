@@ -5,7 +5,7 @@
 let
   d = pkgs.highwind;
 in
-checkLib.mkCheck "scripts" { } ''
+checkLib.mkCheck "scripts" { path = [ pkgs.diffutils ]; } ''
   bin="$HOME/.local/bin"
   t="$TMPDIR/scripts"
   mkdir -p "$t/fake"
@@ -145,4 +145,81 @@ checkLib.mkCheck "scripts" { } ''
   built "$t/machinery"
   ! grep -qxF -- --override-input "$t/nix-args" || fail "highwind-switch without --base overrides an input"
   echo "highwind-switch: --flake, \$HIGHWIND_FLAKE, the highwind.flake file and ~/highwind in that order; --base overrides the highwind input"
+
+  # ── highwind-pkg ─────────────────────────────────────────────────────────
+  # A throwaway closure (a git checkout with packages/common.txt tracked). A fake nix answers the
+  # one evaluation with $pk/eval.json; a fake highwind-switch records its arguments and exits
+  # with the code in $pk/switch.rc.
+  pkg=${d.highwind-pkg}/bin/highwind-pkg
+  pk="$t/pkg"
+  c="$t/closure"
+  mkdir -p "$pk/bin" "$c/packages"
+  cat > "$pk/bin/nix" <<EOF
+  #!${pkgs.runtimeShell}
+  printf '%s\n' "\$@" > "$pk/nix-args"
+  cat "$pk/eval.json"
+  EOF
+  cat > "$pk/bin/highwind-switch" <<EOF
+  #!${pkgs.runtimeShell}
+  printf '%s\n' "\$@" > "$pk/switch-args"
+  exit "\$(cat "$pk/switch.rc")"
+  EOF
+  chmod +x "$pk/bin/nix" "$pk/bin/highwind-switch"
+  touch "$c/flake.nix"
+  printf '# everyday tools\nbat\nzoxide  # cd\n' > "$c/packages/common.txt"
+  cp "$c/packages/common.txt" "$pk/original"
+  git -C "$c" init -q
+  git -C "$c" add flake.nix packages/common.txt
+  answer() {  # <lists JSON array> <attrs JSON object>
+    printf '{"lists": %s, "attrs": %s}\n' "$1" "$2" > "$pk/eval.json"
+  }
+  reads='["${builtins.storeDir}/x-source/packages/common.txt"]'
+  echo 0 > "$pk/switch.rc"
+  hp() { PATH="$pk/bin:$PATH" "$pkg" "$@" --config t@t 2>&1; }
+  unchanged() { cmp -s "$pk/original" "$c/packages/common.txt" || fail "$1: the list changed: $(cat "$c/packages/common.txt")"; }
+
+  rm -f "$HOME/.config/highwind/flake"
+  unset HIGHWIND_FLAKE
+  ! res=$(hp add hello) || fail "add with no closure succeeded: $res"
+  [[ "$res" == *"no machine closure"* ]] || fail "add with no closure: expected 'no machine closure', got: $res"
+  export HIGHWIND_FLAKE="$c"
+
+  ! res=$(hp add hello --list work) || fail "add to a missing list succeeded: $res"
+  [[ "$res" == *"no list packages/work.txt"* ]] || fail "missing list: expected 'no list packages/work.txt', got: $res"
+  touch "$c/packages/loose.txt"
+  ! res=$(hp add hello --list loose) || fail "add to an untracked list succeeded: $res"
+  [[ "$res" == *"not tracked"* ]] || fail "untracked list: expected 'not tracked', got: $res"
+  answer '[]' '{"hello": "ok"}'
+  ! res=$(hp add hello) || fail "add to a list the configuration does not read succeeded: $res"
+  [[ "$res" == *"does not read packages/common.txt"* ]] || fail "unread list: expected 'does not read packages/common.txt', got: $res"
+  unchanged "unread list"
+
+  answer "$reads" '{"nosuch": "missing"}'
+  ! res=$(hp add nosuch) || fail "add of an unknown attribute succeeded: $res"
+  [[ "$res" == *"has no attribute nosuch"* ]] || fail "unknown attribute: expected 'has no attribute nosuch', got: $res"
+  unchanged "unknown attribute"
+  grep -qxF "$c#homeConfigurations.\"t@t\"" "$pk/nix-args" \
+    || fail "add did not evaluate the closure's own configuration: $(cat "$pk/nix-args")"
+
+  answer "$reads" '{"hello": "ok"}'
+  rm -f "$pk/switch-args"
+  res=$(hp add hello) || fail "add hello: $res"
+  want=$(printf '# everyday tools\nbat\nhello\nzoxide  # cd\n')
+  [ "$(cat "$c/packages/common.txt")" = "$want" ] || fail "add hello: expected it between bat and zoxide, got: $(cat "$c/packages/common.txt")"
+  [ "$(cat "$pk/switch-args" 2>/dev/null)" = "$(printf -- '--flake\n%s\n--config\nt@t' "$c")" ] \
+    || fail "add hello: highwind-switch was not run with --flake $c --config t@t: $(cat "$pk/switch-args" 2>/dev/null)"
+  [[ "$res" == *"git -C $c commit"* ]] || fail "add hello: no commit line printed: $res"
+  ! res=$(hp add hello) || fail "a duplicate add succeeded: $res"
+  [[ "$res" == *"already in packages/common.txt"* ]] || fail "duplicate: expected 'already in packages/common.txt', got: $res"
+
+  res=$(hp remove hello) || fail "remove hello: $res"
+  unchanged "remove hello"
+  ! res=$(hp remove hello) || fail "removing an absent attribute succeeded: $res"
+  [[ "$res" == *"hello is not in packages/common.txt"* ]] || fail "remove absent: expected 'hello is not in', got: $res"
+
+  echo 1 > "$pk/switch.rc"
+  ! res=$(hp add hello) || fail "add with a failing switch succeeded: $res"
+  [[ "$res" == *"put back as it was"* ]] || fail "failed switch: expected 'put back as it was', got: $res"
+  unchanged "add with a failing switch"
+  echo "highwind-pkg: add (in order), duplicate, unknown attribute, remove, remove absent, undo on a failed switch, missing, untracked and unread lists, no closure"
 ''

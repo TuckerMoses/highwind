@@ -2,7 +2,8 @@
 # Three switches, meant to be turned on one at a time, in this order:
 #
 #   desktop.nvidia         the NVIDIA driver. A kernel change: use `trial-boot`.
-#   desktop.enable         the GNOME desktop and its login screen.
+#   desktop.enable         the GNOME desktop and its login screen, with Ghostty, Chrome
+#                          and Firefox Developer Edition (desktop.apps.* turns each off).
 #   desktop.remoteDesktop  RDP into the desktop, reachable over Tailscale only.
 #
 # Kept out of the baseline because drivers and desktops are the likeliest way
@@ -21,6 +22,24 @@ in
     nvidia = lib.mkEnableOption "the proprietary NVIDIA driver";
     enable = lib.mkEnableOption "the GNOME desktop";
     remoteDesktop = lib.mkEnableOption "RDP access to the GNOME desktop over Tailscale";
+    # The two applications a desktop gets unless the host says otherwise.
+    apps = {
+      ghostty = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Install Ghostty, the terminal highwind's configs are written for, with the desktop.";
+      };
+      chrome = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Install Google Chrome (unfree) with the desktop.";
+      };
+      firefoxDeveloperEdition = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = "Install Firefox Developer Edition with the desktop.";
+      };
+    };
   };
 
   config = lib.mkMerge [
@@ -49,6 +68,19 @@ in
       };
       services.desktopManager.gnome.enable = true;
       hardware.graphics.enable = true;
+    })
+
+    # ── Applications ────────────────────────────────────────────────────
+    (lib.mkIf (cfg.enable && cfg.apps.ghostty) {
+      environment.systemPackages = [ pkgs.ghostty ];
+    })
+    (lib.mkIf (cfg.enable && cfg.apps.chrome) {
+      # Chrome is unfree; this allows it alone, whatever else the host allows.
+      nixpkgs.config.allowUnfreePredicate = pkg: lib.getName pkg == "google-chrome";
+      environment.systemPackages = [ pkgs.google-chrome ];
+    })
+    (lib.mkIf (cfg.enable && cfg.apps.firefoxDeveloperEdition) {
+      environment.systemPackages = [ pkgs.firefox-devedition ];
     })
 
     # ── Remote desktop ──────────────────────────────────────────────────

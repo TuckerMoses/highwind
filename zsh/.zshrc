@@ -31,8 +31,11 @@ function zvm_after_init() {
 [[ -f "$HOME/.zshrc.local" ]] && source "$HOME/.zshrc.local"
 
 # ── Aliases ──────────────────────────────────────────────────────────────────
-alias vim='nvim'
-alias v='vim .'
+# Shared with bash, so they live in their own file.
+[[ -r "$HOME/.config/highwind/aliases.sh" ]] && source "$HOME/.config/highwind/aliases.sh"
+
+# ── direnv (per-project dev shells) ──────────────────────────────────────────
+command -v direnv &>/dev/null && eval "$(direnv hook zsh)"
 
 # ── zoxide (smarter cd) — must be last ──────────────────────────────────────
 export _ZO_DOCTOR=0  # suppress false positive in non-interactive shells (e.g. Claude Code)

@@ -85,6 +85,7 @@
             sandbox
             herdr-sandbox
             highwind-switch
+            highwind-pkg
             herdr-plugin-vim-herdr-navigation
             herdr-plugin-herdr-plus
             herdr-plugin-herdr-fingers
@@ -130,6 +131,7 @@
           herdr-sandbox = app self.packages.${system}.herdr-sandbox;
           # The first switch on a machine, before highwind-switch is on PATH.
           highwind-switch = app self.packages.${system}.highwind-switch;
+          highwind-pkg = app self.packages.${system}.highwind-pkg;
           # After a herdr plugin pin moved in bootstrap.sh: the hashes its build needs.
           herdr-plugin-hashes = app self.packages.${system}.herdr-plugin-hashes;
         }

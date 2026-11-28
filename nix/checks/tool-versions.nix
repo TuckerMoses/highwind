@@ -15,6 +15,8 @@ let
     jj = "0.47.1";
     nvim = "0.11";
     fzf = "0.67";
+    # Below this, atuin cannot open a history database a current release has migrated.
+    atuin = "18.24";
   }
   # The Darwin tools have no tuicr (nix/packages/tools.nix).
   // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux { tuicr = "0.30.0"; };
