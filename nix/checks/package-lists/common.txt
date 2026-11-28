@@ -1,0 +1,8 @@
+# small things
+hello
+figlet   # banners
+# one for each kind of system: the other one is skipped
+inotify-tools
+terminal-notifier
+# from nixpkgs-unstable
+unstable.cowsay

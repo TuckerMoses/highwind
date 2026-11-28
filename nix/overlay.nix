@@ -10,6 +10,10 @@ in
     # 26.05 has no herdr and only jujutsu 0.41.0; bootstrap.sh pins 0.47.1.
     herdr = unstable.herdr;
     jujutsu = unstable.jujutsu;
+    # atuin migrates its history database forward and an older atuin then refuses to open it.
+    # 26.05 has 18.15; a database last opened by a newer release (Homebrew's, another machine's
+    # through sync) needs at least that release.
+    atuin = unstable.atuin;
 
     # ── Tools from elsewhere ─────────────────────────────────────────────────
     tuicr = self.callPackage ./packages/tuicr.nix { };
@@ -30,6 +34,7 @@ in
     sandbox = self.callPackage ./packages/sandbox.nix { };
     herdr-sandbox = self.callPackage ./packages/sandbox.nix { withHerdr = true; };
     highwind-switch = self.callPackage ./packages/highwind-switch.nix { };
+    highwind-pkg = self.callPackage ./packages/highwind-pkg.nix { };
 
     # ── herdr's third-party plugins ──────────────────────────────────────────
     # Built at the pins bootstrap.sh writes (nix/packages/herdr-plugins/source.nix).

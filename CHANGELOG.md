@@ -6,6 +6,13 @@ All notable changes to highwind.
 
 Queued work lives in `docs/proposals/`.
 
+### Added (packages)
+- Home Manager option `highwind.packageLists`: plain-text package lists kept in the machine closure (`packages/<name>.txt`), one nixpkgs attribute per line; a missing attribute fails the evaluation with the file and line, one not built for the system is skipped with a warning
+- `highwind-pkg add|remove|list|search` (package, app, and installed by the module): edits a list after checking the attribute in the closure's pinned nixpkgs, runs `highwind-switch`, puts the list back if the switch fails, and prints the commit line to run
+- `highwind.direnv.enable` (direnv with nix-direnv; `.zshrc` runs the hook when direnv is installed) and `highwind.nixFlakes.enable` (`nix-command` and `flakes` in `~/.config/nix/nix.conf`), both on by default
+- `vim` and `v` aliases moved to `~/.config/highwind/aliases.sh` (in the `zsh` package), sourced by `.zshrc` and, with one line in `~/.bashrc`, by bash
+- Checks: `scripts` tests `highwind-pkg` with a fake `nix` and `highwind-switch`; `home-closure` builds a user with a package list and checks the error for a missing attribute; `zsh-interactive` checks the `v` alias
+
 ### Changed (base and machine closures)
 - highwind is now only a **base**: the package set, the Home Manager module, the NixOS modules, the checks and the test fixtures. A real machine is a machine closure, a separate (usually private) flake that takes highwind as an input and calls the new `lib.mkHost` and `lib.mkHome` (`docs/machine-closures.md`). The real host, its two users and their disk layout leave this repo; `nixosModules.default` and `nixosModules.disk-efi-btrfs` (the layout without a device, `nixos/disko/efi-btrfs.nix`) are exported for them. The remaining configurations are fixtures: `test@vm`, `runner@mac-ci`, `vm-x86_64`, `vm-aarch64`
 - The base checkout is `~/highwind` (it kept its pre-rename directory name until now) in comments, docs, `bootstrap.sh` and `herdr-plugins`

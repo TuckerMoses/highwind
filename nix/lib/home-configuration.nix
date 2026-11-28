@@ -5,7 +5,12 @@
 { self, inputs }:
 user: system: module:
 inputs.home-manager.lib.homeManagerConfiguration {
-  pkgs = inputs.nixpkgs.legacyPackages.${system};
+  # pkgs.unstable is nixpkgs-unstable, so a package list can name a tool from there
+  # (unstable.uv) when the stable release is behind what a machine already ran.
+  pkgs = import inputs.nixpkgs {
+    inherit system;
+    overlays = [ (_final: _prev: { unstable = inputs.nixpkgs-unstable.legacyPackages.${system}; }) ];
+  };
   modules = [
     self.homeManagerModules.default
     {

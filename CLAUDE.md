@@ -190,9 +190,9 @@ Design and reasons: `docs/design/nix-dotfiles.md`; how a machine's own flake use
   `nix/lib/home-configuration.nix`), which machine closures call; `nixosModules.default` (`nixos/modules`) and
   `nixosModules.disk-efi-btrfs` (a disk layout without a device, `nixos/disko/efi-btrfs.nix`);
   `overlays.default` (adds `pkgs.highwind.*`, `nix/overlay.nix`); `packages.<system>`: `home-tree`, `scripts`,
-  `summarizer-plugin`, `oh-my-zsh-bundle`, `tools`, `sandbox`, `herdr-sandbox`, `highwind-switch`, `herdr-plugins`
-  and one `herdr-plugin-<repo>` per pinned plugin, `herdr-plugin-hashes` (`nix/packages/`); `apps` for the two
-  sandboxes, `highwind-switch` and `herdr-plugin-hashes`; `homeManagerModules.default` (`nix/home-manager/`);
+  `summarizer-plugin`, `oh-my-zsh-bundle`, `tools`, `sandbox`, `herdr-sandbox`, `highwind-switch`, `highwind-pkg`,
+  `herdr-plugins` and one `herdr-plugin-<repo>` per pinned plugin, `herdr-plugin-hashes` (`nix/packages/`); `apps`
+  for the two sandboxes, `highwind-switch`, `highwind-pkg` and `herdr-plugin-hashes`; `homeManagerModules.default` (`nix/home-manager/`);
   `checks` on every system. The fixtures are the only configurations here: `homeConfigurations."test@vm"` (the
   `vm-switch` user), `homeConfigurations."runner@mac-ci"` (activated by CI's macOS job) and the QEMU hosts
   `nixosConfigurations.vm-x86_64` / `vm-aarch64`. Linux builds on any Linux machine with Nix and in CI;
@@ -206,6 +206,14 @@ Design and reasons: `docs/design/nix-dotfiles.md`; how a machine's own flake use
   closure, with `home.file`.
   `highwind.interactiveShell` (store mode) makes herdr panes and Ghostty windows start that shell, by appending
   one setting to the placed copies of their configs, so the login shell can stay bash.
+- **Packages:** `highwind.packageLists` takes plain-text files from the machine closure (`packages/<name>.txt`, one
+  nixpkgs attribute per line; `nix/lib/package-lists.nix` reads them): a missing attribute fails the evaluation
+  with the file and line, a package not built for the system is skipped with a warning. `highwind-pkg
+  add|remove|list|search` edits a list, checks the attribute in the closure's pinned nixpkgs, runs
+  `highwind-switch` (putting the list back if it fails) and prints the commit line; it never commits, and nothing
+  here uses `nix profile` or `nix-env -i`. `highwind.direnv.enable` (direnv and nix-direnv; `.zshrc` runs the
+  hook) and `highwind.nixFlakes.enable` (`~/.config/nix/nix.conf`) are on by default. The aliases zsh and bash
+  share are `zsh/.config/highwind/aliases.sh`; bash's two lines are in `docs/machine-closures.md` ("Shells").
 - **herdr plugins:** on the Nix route the three pinned plugins are Nix builds at the pins in `bootstrap.sh` (still
   the one place a pin is written), with their source and Go/Rust hashes in `nix/packages/herdr-plugins/hashes.nix`,
   keyed by commit. The module places them under `~/.local/share/highwind/herdr-plugins/` and `herdr plugin link`s
