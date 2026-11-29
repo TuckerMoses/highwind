@@ -145,27 +145,41 @@ and the suite makes no model calls.
 ### How changes arrive
 **A pull request is the proposal.** Merging it accepts it; closing it (with a comment saying why) rejects it. There
 is no queue of proposal files and no status field (`docs/proposals/` was retired on 2026-11-29; its files are in git
-history, and the ones still wanted became issues).
+history).
 
-- **Issues** hold what is not yet a pull request, by label: `scout` (a seed the scout may turn into a pull request),
-  `needs-decision` (waits for the owner; the question is in the issue), `waiting-upstream` (waits for another
-  project; the issue says how to tell it landed) and `needs-real-machine` (verifiable only with live sessions on a real
-  machine). A pull request that settles an issue says `Closes #<n>`.
-- **The scout** (scheduled cloud task "highwind scout", Opus) opens pull requests from `claude/scout/*` branches: at most
-  three open at a time and two per run, each adding a flake check that fails without its change, each description
-  leading with what and why in three lines. It may add tools to the opinionated set and move pins the weekly bump cannot
-  reach (hand-written versions and checksums, inputs pinned to a tag or commit). It never moves a herdr plugin pin (it
-  opens an issue instead), never merges, and never pushes to `master`. A design question it cannot settle becomes an
-  issue or a draft pull request asking it.
+**Issues are a small inbox for what needs something from the owner, not a backlog.**
+- **Three kinds only**, by label: `needs-decision` (a question only the owner can answer), `waiting-upstream` (a change
+  in another project), `needs-real-machine` (a test only a real machine can run, used only until a draft pull request
+  can carry it).
+- **At most six open** across the three. At the cap, nothing opens an issue; the scout says so in its report.
+- **Every issue says in its first lines exactly what closes it:** the question and its options; the upstream change
+  awaited, with a link and how to tell it has landed; the test a real machine must show.
+- **A way out for every one.** The scout reads all open issues first each week. An answered `needs-decision` becomes
+  the pull request that closes it. A `waiting-upstream` is re-checked; unblocked, it becomes a pull request (or loses
+  its label until one can be opened). A `needs-real-machine` becomes a draft pull request carrying that label, so what
+  waits on the owner is a pull request to try with `highwind-switch --sandbox`, not an issue. An issue with no owner
+  comment for six weeks expires: the scout closes it with one line.
+- **Closing is the cheap default.** Nothing is lost: the text stays in the closed issue, and it can be reopened. An
+  idea nobody is turning into a pull request is not filed at all.
+
+Who opens pull requests:
+- **The scout** (scheduled cloud task "highwind scout", weekly on Mondays after the bump and the tidy task, Opus) opens
+  them from `claude/scout/*` branches: at most three open at a time and two new per run, each adding a flake check that
+  fails without its change, each description leading with what, why and the check in three lines. It may add tools to
+  the opinionated set and move pins the weekly bump cannot reach (hand-written versions and checksums, inputs pinned to
+  a tag or commit). It never moves a herdr plugin pin (that is a `needs-decision` issue), never merges, and never pushes
+  to `master`. Everything it writes ends with its session link, which is how its comments are told from the owner's.
 - **The weekly bump** (`.github/workflows/flake-bump.yml`, CI) keeps the one rolling `flake.lock` pull request.
-- **`/build-proposals`** (`.claude/skills/build-proposals/SKILL.md`) is what still needs a real machine: it takes a pull
-  request or a `needs-real-machine` issue, tries it with `highwind-switch --sandbox`, `highwind-pkg try` and `host-vm`
-  first, goes live only with the owner's approval in that session, and reports on the pull request.
-- **`docs/plans/`** is the frozen record of what was built before 2026-11-29. A pull request's description is the record
-  now; do not add plan files.
+- **Anyone else**, the owner or a local session, on a plain branch (`feat/...`).
 
-The second scheduled task, "highwind tidy" (weekly, Sonnet), keeps `CHANGELOG.md`, `README.md` and `CLAUDE.md`'s tree in
-step with the repo and opens one pull request when something is off. Neither task pushes to `master` or deletes branches.
+**`/build-proposals`** (`.claude/skills/build-proposals/SKILL.md`) is what still needs a real machine: it takes a pull
+request labelled `needs-real-machine`, tries it with `highwind-switch --sandbox`, `highwind-pkg try` and `host-vm` first,
+goes live only with the owner's approval in that session, and reports on the pull request. **`docs/plans/`** is the
+frozen record of what was built before 2026-11-29; a pull request's description is the record now.
+
+The second scheduled task, "highwind tidy" (weekly, Mondays 10:00 UTC, Sonnet), keeps `CHANGELOG.md`, `README.md` and
+`CLAUDE.md`'s tree in step with the repo, opens one pull request when something is off, and reports the issue count
+against the cap and the oldest issue's age. Neither task pushes to `master` or deletes branches.
 
 ### Herdr guide
 `docs/herdr.html` is the README for everything this repo adds to herdr (sidebar rows, the `prefix+a` picker,

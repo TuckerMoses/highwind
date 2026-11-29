@@ -1,8 +1,8 @@
 ---
 name: build-proposals
-description: Take one highwind change that can only be proven on a real machine (an open pull request, or an issue labelled needs-real-machine) through the pre-live round and, with the owner's approval, the live one, and report the result on the pull request. Pre-live means highwind-switch --sandbox (the closure's real configuration in a throwaway home, --herdr for herdr changes), highwind-pkg try and host-vm; live means highwind-switch, or safe-switch on a NixOS host. Use when the user says "build the proposals", "try PR <n> on this machine", "build issue <n>", "/build-proposals", or asks what is waiting for a real machine.
+description: Take one highwind change that can only be proven on a real machine (an open pull request, usually a draft labelled needs-real-machine) through the pre-live round and, with the owner's approval, the live one, and report the result on the pull request. Pre-live means highwind-switch --sandbox (the closure's real configuration in a throwaway home, --herdr for herdr changes), highwind-pkg try and host-vm; live means highwind-switch, or safe-switch on a NixOS host. Use when the user says "build the proposals", "try PR <n> on this machine", "build issue <n>", "/build-proposals", or asks what is waiting for a real machine.
 user-invocable: true
-argument-hint: "[<pull request or issue number>] [--dry-run]"
+argument-hint: "[<pull request number>] [--dry-run]"
 ---
 
 # Build proposals (what still needs a real machine)
@@ -13,9 +13,10 @@ three systems. This skill is for the rest, the changes that only live sessions o
 can show: a herdr summarizer label, a key binding through Ghostty and herdr, a daemon that keeps
 running, a host's system booting. It takes **one** at a time.
 
-- With a number: that pull request, or that issue (labelled `needs-real-machine`).
-- With none: list open pull requests labelled `needs-real-machine`, then open issues with that label
-  and no `needs-decision` or `waiting-upstream` label, and ask which one.
+- With a number: that pull request.
+- With none: list open pull requests labelled `needs-real-machine` (the scout leaves real-machine
+  work as such drafts) and ask which one. An open `needs-real-machine` issue means no draft exists
+  yet: write it as in step 1, or leave it to the scout's next run.
 - `--dry-run`: stop after step 2 and change nothing.
 
 Read `CLAUDE.md` first. Its rules bind every step, above all: worktrees by hand (never
@@ -27,7 +28,7 @@ plugin pin.
 
 - A **pull request**: fetch it and read its description and diff. Note what it claims and what it
   says a real machine has to show.
-- An **issue**: read it. It is a design, not a change. Write the change on a plain branch
+- An **issue** with no draft yet: read it; its first lines say what closes it. Write the change on a plain branch
   (`feat/<name>`) in a worktree made by hand (`git worktree add .claude/worktrees/<name> -b feat/<name>
   origin/master`), with a flake check that fails without it (shown failing on a broken input, as
   `CLAUDE.md` requires), push it and open a pull request that says `Closes #<n>`. Then continue with
@@ -66,5 +67,5 @@ one switch on that one machine.
 ## 4. Report on the pull request
 
 One comment: what was tried, where, each command and its result, what the live round showed (or
-why it was not run), and what is still unproven. Remove the `needs-real-machine` label only when
-the live round showed it. Never merge.
+why it was not run), and what is still unproven. Remove the `needs-real-machine` label, and mark a draft ready, only
+when the live round showed it. Never merge.
