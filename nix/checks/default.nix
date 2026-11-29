@@ -26,6 +26,7 @@ in
   zsh-interactive = import ./zsh-interactive.nix { inherit pkgs checkLib; };
   scripts = import ./scripts.nix { inherit pkgs checkLib; };
   herdr-headless = import ./herdr-headless.nix { inherit pkgs checkLib; };
+  starship-config = import ./starship-config.nix { inherit pkgs; };
   tool-versions = import ./tool-versions.nix {
     inherit pkgs;
     inherit (inputs) nixpkgs;
