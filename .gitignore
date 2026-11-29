@@ -6,4 +6,5 @@
 nixos/test/.vm/
 nixos/hosts/vm/test-override.nix
 result
+result-*
 test/.runs/
