@@ -113,6 +113,9 @@ pkgs.runCommand "check-closure-testing" {
   ${pkgs.coreutils}/bin/mkdir -p "\$HOME/.nix-profile/bin"
   printf '#!${pkgs.runtimeShell}\necho from-the-closure\n' > "\$HOME/.nix-profile/bin/probe"
   ${pkgs.coreutils}/bin/chmod +x "\$HOME/.nix-profile/bin/probe"
+  # An atuin that records how it is called: the sandbox must stop its daemon on the way out.
+  printf '#!${pkgs.runtimeShell}\necho "\$*" >> "$t/atuin-calls"\n' > "\$HOME/.nix-profile/bin/atuin"
+  ${pkgs.coreutils}/bin/chmod +x "\$HOME/.nix-profile/bin/atuin"
   EOF
   chmod +x "$gen/activate"
   echo "/fake.drv" > "$t/eval.out"
@@ -144,6 +147,8 @@ pkgs.runCommand "check-closure-testing" {
   grep -qxF "inside=$sbhome" <<<"$res" || fail "the command did not run in the throwaway HOME: $res"
   grep -qx from-the-closure <<<"$res" || fail "the command did not get the activated profile's PATH: $res"
   [ ! -e "$sbhome" ] || fail "the throwaway HOME $sbhome is left behind"
+  grep -qx 'daemon stop' "$t/atuin-calls" 2>/dev/null \
+    || fail "the sandbox did not stop atuin's daemon on the way out (a prompt autostarts it, and it would outlive the HOME): $(cat "$t/atuin-calls" 2>/dev/null)"
   args=$(cat "$t/nix-eval-args")
   grep -qxF "$t/closure#homeConfigurations.\"alice@myhost\"" <<<"$args" || fail "--sandbox did not evaluate the closure's alice@myhost: $args"
   grep -qF "home.homeDirectory = lib.mkForce \"$sbhome\";" <<<"$args" || fail "--sandbox's overlay does not set home.homeDirectory to $sbhome: $args"
