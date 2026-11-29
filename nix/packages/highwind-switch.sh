@@ -175,8 +175,16 @@ if [[ $action == dry-run ]]; then
     echo "Files, relative to $HOME (+ placed, - removed, ~ changed), against $current:"
     LC_ALL=C comm -3 <(list "$current/home-files") <(list "$gen/home-files") \
       | sed -e 's/^\t/+ /' -e 't' -e 's/^/- /'
+    # A folder is placed as one link (a skill, the summarizer plugin), so it changed when the
+    # link points at another folder, as the switch would relink it; a file changed when its
+    # content did. cmp cannot read a folder.
     LC_ALL=C comm -12 <(list "$current/home-files") <(list "$gen/home-files") | while read -r f; do
-      cmp -s "$current/home-files/$f" "$gen/home-files/$f" || echo "~ $f"
+      a="$current/home-files/$f" b="$gen/home-files/$f"
+      if [[ -d $a || -d $b ]]; then
+        [[ $(readlink -f "$a") == "$(readlink -f "$b")" ]] || echo "~ $f"
+      else
+        cmp -s "$a" "$b" || echo "~ $f"
+      fi
     done
     echo "Packages:"
     nix "${nixFlags[@]}" store diff-closures "$current" "$gen" || true
