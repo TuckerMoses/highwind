@@ -21,6 +21,8 @@ pkgs.runCommand "check-atuin-daemon" { } ''
   [ "$(get daemon.autostart)" = true ] || fail "daemon.autostart resolves to '$(get daemon.autostart)'"
   [ "$(get auto_sync)" = false ] || fail "auto_sync is no longer false: $(get auto_sync)"
 
+  # What `atuin init` gives every shell.
+  export ATUIN_SESSION=$(${atuin} uuid)
   stop() { p=$HOME/.atuin/data/atuin-daemon.pid; [ -s $p ] && kill "$(cat $p)" 2>/dev/null || true; }
   trap stop EXIT
   id=$(${atuin} history start -- "echo hello-daemon-world") || fail "atuin history start failed: $id"
