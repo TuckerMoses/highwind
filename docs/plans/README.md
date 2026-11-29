@@ -1,5 +1,9 @@
 # Dotfiles Plans
 
+**Frozen on 2026-11-29.** This is the record of what `/build-proposals` built while proposals were files in
+`docs/proposals/`. That queue is retired: a pull request is the proposal now, and its description is the record.
+Add no plan files here.
+
 The record of what was built. Each file here is the implementation plan for a change that is on `master`, except a
 `superseded` one: built, then replaced before it merged; it names its replacement and is kept as the record.
 
