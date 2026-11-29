@@ -104,7 +104,10 @@ writeShellApplication {
           [[ -s "$pf" ]] || continue
           pid="$(head -1 "$pf")"
           [[ "$pid" =~ ^[0-9]+$ ]] || continue
-          if ps -o command= -p "$pid" 2>/dev/null | grep -q atuin; then kill "$pid" 2>/dev/null || true; fi
+          # Its command line: /proc on Linux, the system's ps on macOS (no ps on a build's PATH).
+          if [[ -r "/proc/$pid/cmdline" ]]; then pf="$(tr '\0' ' ' < "/proc/$pid/cmdline")"
+          else pf="$(/bin/ps -o command= -p "$pid" 2>/dev/null || true)"; fi
+          if [[ "$pf" == *atuin* ]]; then kill "$pid" 2>/dev/null || true; fi
         done
       fi
       if [[ -n "$tmux_tmpdir" ]]; then
