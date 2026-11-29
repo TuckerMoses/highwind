@@ -13,6 +13,9 @@ Queued work lives in `docs/proposals/`.
 - `nix/lib/package-lists.nix` takes `{ pkgs; files; exclude; unstable; }` and also returns the attributes it read; `unstable.` lines fall back to highwind's own nixpkgs-unstable where `pkgs` has none, so a list (the set's or a closure's) also reads on routes other than `lib.mkHome`, such as the NixOS option `highwind.users`
 - Check `opinionated`: a user with the whole set on is built on every system, its switches, exclusion and typo guard, tools without skills, the doubled-line warning, and no program of the set shadowed by a different one of the base; `scripts` covers the new `highwind-pkg` answers
 
+### Fixed
+- `herdr-summarize` looks tools up on `$PATH` first and its fixed list (`/opt/homebrew/bin` and the rest, the fallback for launchd's bare `PATH`) after it: before, a Homebrew herdr outranked the one first on `PATH`. The packaged `herdr-summarize`, `herdr-recent` and `herdr-login-warning` append the build's own herdr to `PATH`, so a bare `PATH` finds that one before the fixed list. This made the `scripts` check fail on a Mac with Homebrew's herdr installed (Nix builds there are not sandboxed); its `herdr-recent` test now fails with "not isolated" if the herdr that ran was not its fake, and a new test covers the lookup order
+
 ### Removed
 - `result-1`, a Nix build-result link committed by accident; `.gitignore` covers `result-*`
 

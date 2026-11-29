@@ -83,6 +83,7 @@ checkLib.mkCheck "scripts" { path = [ pkgs.diffutils ]; } ''
   # with --filter, so no tty is needed.
   cat > "$t/fake/herdr" <<EOF
   #!${pkgs.runtimeShell}
+  echo "\$1 \$2" >> "$t/fake-calls"
   case "\$1 \$2" in
     "agent list") echo '{"result": {"agents": [{"pane_id": "p-test", "workspace_id": "w1", "agent_session": {"value": "s1"}}]}}' ;;
     "workspace list") echo '{"result": {"workspaces": [{"workspace_id": "w1", "label": "picked"}]}}' ;;
@@ -93,8 +94,40 @@ checkLib.mkCheck "scripts" { path = [ pkgs.diffutils ]; } ''
   chmod +x "$t/fake/herdr"
   res=$(PATH="$t/fake:$PATH" FZF_DEFAULT_OPTS="--filter=picked" "$bin/herdr-recent" < /dev/null 2>&1) \
     || fail "herdr-recent exited non-zero: $res"
+  # The fake must be the herdr that ran, for the listing (herdr-summarize) and the focus
+  # (herdr-recent); another herdr found first would make this test about the machine, not the
+  # scripts (as Homebrew's /opt/homebrew/bin/herdr did on a Mac, where builds run unsandboxed).
+  grep -qx "agent list" "$t/fake-calls" 2>/dev/null \
+    || fail "herdr-recent: not isolated: herdr-summarize listed agents with a herdr other than the fake (fake saw: $(cat "$t/fake-calls" 2>/dev/null))"
   [ "$(cat "$t/focused" 2>/dev/null)" = p-test ] || fail "herdr-recent did not focus the listed agent p-test: $res"
-  echo "herdr-recent: lists agents through herdr-summarize and focuses the picked one"
+  echo "herdr-recent: lists agents through herdr-summarize and focuses the picked one, both through the fake herdr"
+
+  # ── herdr-summarize: which herdr ─────────────────────────────────────────
+  # $PATH first, then the fixed list (SEARCH_PATH, the fallback for launchd's bare PATH); only
+  # absolute $PATH entries. The source script, loaded without running main, with SEARCH_PATH
+  # pointed at a directory standing in for the fixed list.
+  w="$t/which"
+  mkdir -p "$w/onpath" "$w/fixed" "$w/cwd" "$w/empty"
+  for d in onpath fixed cwd; do printf '#!/bin/sh\n' > "$w/$d/herdr"; chmod +x "$w/$d/herdr"; done
+  which_herdr() {  # PATH to use; prints what which("herdr") returns
+    (cd "$w/cwd" && PATH="$1" ${pkgs.python3}/bin/python3 -c '
+  import runpy, sys
+  g = runpy.run_path(sys.argv[1], run_name="which_test")
+  g["SEARCH_PATH"][:] = [sys.argv[2]]
+  print(g["which"]("herdr"))' ${../../herdr/.local/bin/herdr-summarize} "$w/fixed")
+  }
+  got=$(which_herdr "$w/onpath:$w/empty") || fail "herdr-summarize could not be loaded: $got"
+  [ "$got" = "$w/onpath/herdr" ] || fail "herdr-summarize: a herdr on PATH lost to the fixed list (got $got)"
+  got=$(which_herdr "$w/empty")
+  [ "$got" = "$w/fixed/herdr" ] || fail "herdr-summarize: with no herdr on PATH the fixed list was not used (got $got)"
+  got=$(which_herdr ".:$w/empty")
+  [ "$got" = "$w/fixed/herdr" ] || fail "herdr-summarize: a relative PATH entry was searched (got $got)"
+  # The packaged wrappers append the build's own herdr, after the caller's PATH.
+  for s in herdr-summarize herdr-recent; do
+    grep -qF -- ${pkgs.lib.escapeShellArg "${pkgs.lib.getBin pkgs.highwind.herdr}/bin"} "$bin/$s" \
+      || fail "the packaged $s does not fall back to the build's herdr"
+  done
+  echo "herdr-summarize: PATH's herdr wins over the fixed list, the fixed list is the fallback, relative entries are skipped; the packages fall back to the build's herdr"
 
   # ── herdr-plugins ────────────────────────────────────────────────────────
   res=$("$bin/herdr-plugins" help 2>&1) || fail "herdr-plugins help exited non-zero: $res"
