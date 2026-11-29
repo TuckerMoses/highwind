@@ -105,8 +105,12 @@ writeShellApplication {
           pid="$(head -1 "$pf")"
           [[ "$pid" =~ ^[0-9]+$ ]] || continue
           # Its command line: /proc on Linux, the system's ps on macOS (no ps on a build's PATH).
+          # Where ps is refused (a macOS build user), the pidfile in this throwaway home, which
+          # only atuin writes, is taken at its word.
           if [[ -r "/proc/$pid/cmdline" ]]; then pf="$(tr '\0' ' ' < "/proc/$pid/cmdline")"
-          else pf="$(/bin/ps -o command= -p "$pid" 2>/dev/null || true)"; fi
+          elif ! pf="$(/bin/ps -o command= -p "$pid" 2>&1)"; then
+            [[ "$pf" == *"not permitted"* ]] && pf=atuin || pf=""
+          fi
           if [[ "$pf" == *atuin* ]]; then kill "$pid" 2>/dev/null || true; fi
         done
       fi
