@@ -1,7 +1,8 @@
 # ── Atuin shell history ──────────────────────────────────────────────────────
 
 # Search mode: fuzzy (default), prefix, fulltext, or skim
-search_mode = "fuzzy"
+# Through atuin's daemon, which keeps the search index in memory ([daemon] below).
+search_mode = "daemon-fuzzy"
 
 # Filter mode when pressing Ctrl+R: global, host, session, or directory
 filter_mode = "global"
@@ -28,3 +29,11 @@ auto_sync = false
 
 # Store duration and exit code
 store_failed = true
+
+# ── Daemon ───────────────────────────────────────────────────────────────────
+# atuin starts its daemon itself the first time a search needs it, and keeps it running; its
+# socket is $TMPDIR/atuin-<uid>/atuin.sock. No launchd or systemd service is involved. Sync stays
+# off (sync_address and auto_sync above).
+[daemon]
+enabled = true
+autostart = true
