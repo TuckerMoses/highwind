@@ -7,7 +7,6 @@
   diffutils,
   findutils,
   gnused,
-  sandbox,
 }:
 writeShellApplication {
   name = "highwind-switch";
@@ -19,8 +18,9 @@ writeShellApplication {
   ];
   # Prefixed, not replaced: nix comes from the user's PATH.
   inheritPath = true;
-  # --sandbox hands over to it (nix/packages/sandbox.nix, closure mode).
-  runtimeEnv.HIGHWIND_SANDBOX = "${sandbox}/bin/sandbox";
+  # --sandbox runs the sandbox program from the closure's own pinned highwind (or --base) with
+  # nix run, so this package does not carry it: it holds the base's full tools (go, cargo...),
+  # which every home installing highwind-switch would otherwise keep in its closure.
   text = builtins.readFile ./highwind-switch.sh;
   meta.description = "Build and activate this user's highwind Home Manager configuration";
 }

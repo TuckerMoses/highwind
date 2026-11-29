@@ -110,8 +110,17 @@ config=${config:-$user@${host%%.*}}
 if ((sandbox)); then
   [[ -e $flake/flake.nix ]] || die "no flake.nix in $flake (use --flake DIR)"
   flake=$(cd "$flake" && pwd)
-  sb=${HIGHWIND_SANDBOX:?this highwind-switch was built without its sandbox}
-  exec "$sb" --closure "$flake" --config "$config" ${base:+--base "$base"} "${sbargs[@]}" -- "${cmd[@]}"
+  # The sandbox program (nix/packages/sandbox.nix) of the highwind under test: the --base
+  # checkout's, else the one the closure pins (its input must be called highwind, as for --base).
+  # Fetched on first use, so highwind-switch itself stays small. $HIGHWIND_SANDBOX names another.
+  if [[ -n ${HIGHWIND_SANDBOX:-} ]]; then
+    sb=("$HIGHWIND_SANDBOX")
+  elif [[ -n $base ]]; then
+    sb=(nix "${nixFlags[@]}" run "$base#sandbox" --)
+  else
+    sb=(nix "${nixFlags[@]}" run --inputs-from "$flake" "highwind#sandbox" --)
+  fi
+  exec "${sb[@]}" --closure "$flake" --config "$config" ${base:+--base "$base"} "${sbargs[@]}" -- "${cmd[@]}"
 fi
 
 state=${XDG_STATE_HOME:-$HOME/.local/state}
