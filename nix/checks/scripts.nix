@@ -179,6 +179,28 @@ checkLib.mkCheck "scripts" { path = [ pkgs.diffutils ]; } ''
   ! grep -qxF -- --override-input "$t/nix-args" || fail "highwind-switch without --base overrides an input"
   echo "highwind-switch: --flake, \$HIGHWIND_FLAKE, the highwind.flake file and ~/highwind in that order; --base overrides the highwind input"
 
+  # --dry-run against a current generation: a folder placed as one link (a skill, the summarizer
+  # plugin) is changed when its link points at another folder, the way a switch relinks it, and
+  # unchanged when it points at the same one; files are compared by content; and no line of
+  # cmp's ("Is a directory") gets into the output (issue #21).
+  cur="$t/cur"
+  mkdir -p "$cur/home-files/.claude/skills" "$gen/home-files/.claude/skills" "$t/dirA" "$t/dirB" "$t/dirS"
+  echo a > "$t/dirA/SKILL.md"; echo b > "$t/dirB/SKILL.md"; echo s > "$t/dirS/SKILL.md"
+  ln -s "$t/dirA" "$cur/home-files/.claude/skills/one"
+  ln -s "$t/dirB" "$gen/home-files/.claude/skills/one"
+  ln -s "$t/dirS" "$cur/home-files/.claude/skills/same"
+  ln -s "$t/dirS" "$gen/home-files/.claude/skills/same"
+  echo old > "$cur/home-files/.zshrc"; echo new > "$gen/home-files/.zshrc"
+  mkdir -p "$HOME/.local/state/home-manager/gcroots"
+  ln -sfn "$cur" "$HOME/.local/state/home-manager/gcroots/current-home"
+  res=$(PATH="$t/sw:$PATH" "$sw" --config t@t --flake "$t/machinery" --dry-run 2>&1) || fail "highwind-switch --dry-run against a current generation: $res"
+  ! grep -q 'cmp:' <<<"$res" || fail "the dry run printed cmp's errors: $(grep 'cmp:' <<<"$res")"
+  grep -qx '~ .claude/skills/one' <<<"$res" || fail "a folder link pointing at another folder is not marked changed: $res"
+  ! grep -qx '~ .claude/skills/same' <<<"$res" || fail "a folder link pointing at the same folder is marked changed: $res"
+  grep -qx '~ .zshrc' <<<"$res" || fail "a changed file is not marked changed: $res"
+  rm -rf "$HOME/.local/state/home-manager" "$cur" "$gen/home-files/.claude" "$gen/home-files/.zshrc"
+  echo "highwind-switch: --dry-run marks a folder link changed only when its target moves, and prints no cmp error"
+
   # ── highwind-pkg ─────────────────────────────────────────────────────────
   # A throwaway closure (a git checkout with packages/common.txt tracked). A fake nix answers the
   # one evaluation with $pk/eval.json; a fake highwind-switch records its arguments and exits
