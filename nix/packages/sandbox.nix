@@ -88,12 +88,31 @@ writeShellApplication {
     home="" home_ok=0 server_pid="" tmux_tmpdir=""
     # shellcheck disable=SC2329 # run by the EXIT trap
     cleanup() {
-      local rc=$? sock
+      local rc=$? sock pf pid
       if [[ -n "$server_pid" ]]; then
         inenv herdr server stop >/dev/null 2>&1 || true
         for _ in $(seq 1 50); do kill -0 "$server_pid" 2>/dev/null || break; sleep 0.1; done
         kill "$server_pid" 2>/dev/null || true
         wait "$server_pid" 2>/dev/null || true
+      fi
+      # atuin's daemon: with [daemon] autostart any prompt in the sandbox starts it (the shell
+      # records each command through it), and it would outlive the throwaway HOME. Stopped by the
+      # pidfile in the sandbox's own home, and only if that pid is an atuin process; atuin itself
+      # is never run here (run from this cleanup, it wrote into the caller's real home: vm-home).
+      if (( home_ok )); then
+        for pf in "$home/.atuin/data/atuin-daemon.pid" "$home/.local/share/atuin/atuin-daemon.pid"; do
+          [[ -s "$pf" ]] || continue
+          pid="$(head -1 "$pf")"
+          [[ "$pid" =~ ^[0-9]+$ ]] || continue
+          # Its command line: /proc on Linux, the system's ps on macOS (no ps on a build's PATH).
+          # Where ps is refused (a macOS build user), the pidfile in this throwaway home, which
+          # only atuin writes, is taken at its word.
+          if [[ -r "/proc/$pid/cmdline" ]]; then pf="$(tr '\0' ' ' < "/proc/$pid/cmdline")"
+          elif ! pf="$(/bin/ps -o command= -p "$pid" 2>&1)"; then
+            [[ "$pf" == *"not permitted"* ]] && pf=atuin || pf=""
+          fi
+          if [[ "$pf" == *atuin* ]]; then kill "$pid" 2>/dev/null || true; fi
+        done
       fi
       if [[ -n "$tmux_tmpdir" ]]; then
         for sock in "$tmux_tmpdir/tmux-$(id -u)"/*; do

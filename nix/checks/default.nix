@@ -28,6 +28,7 @@ in
   fzf-config = import ./fzf-config.nix { inherit pkgs; };
   scripts = import ./scripts.nix { inherit pkgs checkLib; };
   herdr-headless = import ./herdr-headless.nix { inherit pkgs checkLib; };
+  atuin-daemon = import ./atuin-daemon.nix { inherit pkgs; };
   starship-config = import ./starship-config.nix { inherit pkgs; };
   tool-versions = import ./tool-versions.nix {
     inherit pkgs;
