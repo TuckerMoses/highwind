@@ -6,6 +6,8 @@ usage() {
   cat <<'EOF'
 Usage: highwind-switch [--flake DIR] [--base DIR] [--config USER@HOST] [--dry-run | --rollback]
                        [--activation-package PATH]
+       highwind-switch --sandbox [--herdr [--no-attach]] [--keep] [--flake DIR] [--base DIR]
+                       [--config USER@HOST] [-- COMMAND...]
 
 Builds homeConfigurations."USER@HOST".activationPackage from the flake and activates it.
 Programs that can reload do so through the activation's onChange hooks (herdr reloads its
@@ -25,6 +27,15 @@ config.toml when its server is running); others pick the change up when they nex
   --activation-package PATH
                    Use an activation package built elsewhere instead of building one, for
                    machines that cannot build (the vm-switch test uses this).
+
+  --sandbox        Try the configuration without touching this home: build it for a throwaway
+                   HOME under /tmp (only home.homeDirectory changed; launchd agents and systemd
+                   user services left out, as they would load into this session), activate it
+                   there, and open its shell there, or run COMMAND. Refuses to run against the
+                   real home, checks afterwards that the real home's Nix profiles did not move,
+                   and removes the throwaway HOME on exit (--keep leaves it).
+  --herdr          With --sandbox: also start a herdr server in that HOME, with the plugins the
+                   activation linked, and attach to it (--no-attach: run COMMAND, or nothing).
 EOF
 }
 
@@ -38,8 +49,14 @@ base=""
 config=""
 action=switch
 gen=""
+sandbox=0
+sbargs=()
+cmd=()
 while (($#)); do
   case $1 in
+    --sandbox) sandbox=1; shift ;;
+    --herdr | --keep | --no-attach) sbargs+=("$1"); shift ;;
+    --) shift; cmd=("$@"); break ;;
     --flake) flake=${2:?--flake needs a directory}; shift 2 ;;
     --base) base=${2:?--base needs a directory}; shift 2 ;;
     --config) config=${2:?--config needs a name}; shift 2 ;;
@@ -52,6 +69,11 @@ while (($#)); do
 done
 [[ $action != rollback || -z $gen ]] || die "--rollback takes no --activation-package"
 [[ -z $base || -z $gen ]] || die "--base builds; it takes no --activation-package"
+if ((sandbox)); then
+  [[ $action == switch && -z $gen ]] || die "--sandbox builds and activates its own HOME; it takes no --dry-run, --rollback or --activation-package"
+elif ((${#sbargs[@]} || ${#cmd[@]})); then
+  die "${sbargs[0]:-a command} goes with --sandbox"
+fi
 
 # ── Flake ────────────────────────────────────────────────────────────────────
 # --flake, else $HIGHWIND_FLAKE, else the file highwind.flake writes, else ~/highwind.
@@ -82,6 +104,16 @@ user=$(id -un)
 # renumbered on a clash), so the flake calls every Mac "mac".
 if [[ $(uname -s) == Darwin ]]; then host=mac; else host=$(uname -n); fi
 config=${config:-$user@${host%%.*}}
+
+# ── Sandbox ──────────────────────────────────────────────────────────────────
+# The throwaway HOME, its guards and herdr: nix/packages/sandbox.nix.
+if ((sandbox)); then
+  [[ -e $flake/flake.nix ]] || die "no flake.nix in $flake (use --flake DIR)"
+  flake=$(cd "$flake" && pwd)
+  sb=${HIGHWIND_SANDBOX:?this highwind-switch was built without its sandbox}
+  exec "$sb" --closure "$flake" --config "$config" ${base:+--base "$base"} "${sbargs[@]}" -- "${cmd[@]}"
+fi
+
 state=${XDG_STATE_HOME:-$HOME/.local/state}
 current=$(readlink -e "$state/home-manager/gcroots/current-home" || true)
 

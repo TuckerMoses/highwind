@@ -224,7 +224,7 @@ let
           ${if cfg.requireFirmwareOrder then "fail" else "warn"} "firmware does not boot Linux first (first entry: ''${first_label:-unknown})"
         fi
       else
-        fail "booted in UEFI mode"
+        ${if cfg.requireUefiBoot then "fail" else "warn"} "booted in UEFI mode (the boot checks need it: systemd-boot, trial state, firmware order)"
       fi
 
       echo "Config"
@@ -259,6 +259,14 @@ in
       type = lib.types.bool;
       default = true;
       description = "Fail (not warn) when the firmware's first boot entry is not Linux.";
+    };
+    requireUefiBoot = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Fail (not warn) when the machine did not boot through UEFI, which the boot checks need.
+        Off only in host-vm's guest, which boots its kernel directly.
+      '';
     };
   };
 
