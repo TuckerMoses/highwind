@@ -3,9 +3,11 @@
 # One nixpkgs attribute per line, read by nix/lib/package-lists.nix. A closure drops one with
 # highwind.opinionated.packages.exclude = [ "<attr>" ]; it adds its own through its own lists.
 # Compilers and language runtimes do not belong here: they go in a project's own dev shell.
+bat     # cat with highlighting; fzf's file previews
 btop
 chafa
 exiftool
+eza     # ls with git status; the ll, la and lt aliases
 fd
 file
 git-filter-repo

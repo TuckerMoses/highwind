@@ -23,6 +23,7 @@ in
     opinionatedModule = self.homeManagerModules.opinionated;
   };
   configs = import ./configs.nix { inherit pkgs checkLib; };
+  cli-tools = import ./cli-tools.nix { inherit pkgs self system; };
   zsh-interactive = import ./zsh-interactive.nix { inherit pkgs checkLib; };
   fzf-config = import ./fzf-config.nix { inherit pkgs; };
   scripts = import ./scripts.nix { inherit pkgs checkLib; };
