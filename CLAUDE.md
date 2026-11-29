@@ -20,6 +20,8 @@ highwind/
 ├── .github/workflows/claude-pr-review.yml  # Claude Code Action for PR reviews
 ├── .github/workflows/linux-test.yml # Runs test/suite.sh on x86-64 and arm64 Linux runners
 ├── .github/workflows/nix.yml        # Nix: evaluates the flake and fixture hosts, builds the checks and VM tests, macOS job
+├── .github/workflows/flake-bump.yml # Weekly: nix flake update, nix.yml on the new lock, one rolling pull request
+├── .github/scripts/                 # The bump's closure diff and its pull request description
 ├── flake.nix, flake.lock            # Nix entry point: lib.mkHost/mkHome, package set, modules, checks, fixtures
 ├── nix/                             # Overlay, packages, Home Manager module, checks, VM tests (not stowed)
 ├── nixos/                           # NixOS modules, disk layout, fixture hosts (not stowed; see nixos/README.md)
@@ -194,8 +196,9 @@ Design and reasons: `docs/design/nix-dotfiles.md`; how a machine's own flake use
   `herdr-plugins` and one `herdr-plugin-<repo>` per pinned plugin, `herdr-plugin-hashes` (`nix/packages/`); `apps`
   for the two sandboxes, `highwind-switch`, `highwind-pkg` and `herdr-plugin-hashes`; `homeManagerModules.default` (`nix/home-manager/`);
   `checks` on every system. The fixtures are the only configurations here: `homeConfigurations."test@vm"` (the
-  `vm-switch` user), `homeConfigurations."runner@mac-ci"` (activated by CI's macOS job) and the QEMU hosts
-  `nixosConfigurations.vm-x86_64` / `vm-aarch64`. Linux builds on any Linux machine with Nix and in CI;
+  `vm-switch` user), `homeConfigurations."runner@mac-ci"` (activated by CI's macOS job), the QEMU hosts
+  `nixosConfigurations.vm-x86_64` / `vm-aarch64`, and `desktop-x86_64` (the x86-64 guest with the desktop on,
+  built only by the weekly bump, so its diff shows the browsers). Linux builds on any Linux machine with Nix and in CI;
   aarch64-darwin builds on a Mac with Nix and in CI's `darwin` job.
 - **Link modes** (`highwind.linkMode`): `store` links each config from the build, so an edit needs a rebuild;
   `checkout` links each config into `highwind.checkout`, so edits there are live at once, as with Stow. In both,
@@ -264,7 +267,9 @@ Rules for any session working on a host built on these modules, and above all on
   Use `safe-switch`, or `trial-boot` when it says the change needs a reboot.
 - **Never run `safe-confirm` yourself.** It is the owner's proof, from a new SSH login, that the
   machine is still reachable. Stop after `safe-switch` or `trial-boot` and tell the user to confirm.
-- **Never run `nix flake update`.** It moves the kernel and Tailscale together.
+- **Never run `nix flake update`.** It moves the kernel and Tailscale together. The one exception is the
+  weekly workflow `.github/workflows/flake-bump.yml`, which runs it on GitHub's runners, never on a host,
+  and only opens a pull request; it is never run by hand or by a session.
 - **Do not stop, restart, mask or disable** sshd, tailscaled, NetworkManager or the firewall, and
   do not reboot or power off the machine, unless the user asked for exactly that.
 - **`nixos/modules/lifeline.nix` is what keeps the machine reachable.** Change it only when the
@@ -275,6 +280,28 @@ Rules for any session working on a host built on these modules, and above all on
   machine's conventions there.
 
 ## CI / GitHub Actions
+
+### The weekly bump
+`.github/workflows/flake-bump.yml` keeps highwind's own lock current with **no model involved**. Mondays (and
+on manual dispatch, with a `base` branch, default `master`) it runs `nix flake update` on the base branch; if
+`flake.lock` did not move it stops there. Otherwise, in the same run, it calls `nix.yml` as a reusable
+workflow on the new lock (a pull request opened with the workflow's own token triggers no `pull_request`
+run), builds the fixtures `desktop-x86_64` and `test@vm` before and after for `nix store diff-closures`
+(`.github/scripts/flake-bump-diff.sh`), and then force-pushes the lock to `bot/flake-update` (rebuilt from the
+base each time) and opens the one pull request from it, or updates the one already open: never a second. Its
+description (`.github/scripts/flake-bump-report.sh`, checked by `flake-bump`) lists the inputs that moved,
+the kernel, NVIDIA driver and Tailscale versions, whether a NixOS host needs `trial-boot`, and every package
+whose version moved; a failed job still updates the pull request, titled `(CHECKS FAILING)`, naming the job,
+with a failing `flake-bump / nix.yml` status on its commit. It needs the repository setting "Allow GitHub
+Actions to create and approve pull requests"; no secrets.
+
+The owner merges it. Then, in each machine closure: bump the closure's pin of highwind (the closure's own
+script, or `nix flake update highwind` and commit the lock), `highwind-switch` for each user, and on a NixOS
+host `safe-switch`, or `trial-boot` when the description says the kernel or a driver moved. (`safe-switch`
+refuses a change to the kernel, initrd, kernel modules or firmware and says to use `trial-boot`; an NVIDIA
+driver move should show as changed kernel modules, which has not yet been seen on a real driver bump.)
+
+### Other workflows
 
 A GitHub Actions workflow (`.github/workflows/claude-pr-review.yml`) runs the `anthropics/claude-code-action@v1` action. It triggers when the repo owner writes an inline PR review comment containing `/claude`; comments from anyone else are ignored. Claude reads the comment, implements the requested change (following this file's conventions), and replies.
 

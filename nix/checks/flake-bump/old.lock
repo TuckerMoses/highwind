@@ -1,0 +1,19 @@
+{
+  "nodes": {
+    "home-manager": {
+      "locked": { "lastModified": 1763700000, "narHash": "sha256-AAAA", "owner": "nix-community", "repo": "home-manager", "rev": "1111111111111111111111111111111111111111", "type": "github" },
+      "original": { "owner": "nix-community", "ref": "release-26.05", "repo": "home-manager", "type": "github" }
+    },
+    "nixpkgs": {
+      "locked": { "lastModified": 1795305600, "narHash": "sha256-BBBB", "owner": "NixOS", "repo": "nixpkgs", "rev": "0dc498b0dc498b0dc498b0dc498b0dc498b0dc49", "type": "github" },
+      "original": { "owner": "NixOS", "ref": "nixos-26.05", "repo": "nixpkgs", "type": "github" }
+    },
+    "gone": {
+      "locked": { "lastModified": 1763000000, "narHash": "sha256-CCCC", "owner": "someone", "repo": "gone", "rev": "3333333333333333333333333333333333333333", "type": "github" },
+      "original": { "owner": "someone", "repo": "gone", "type": "github" }
+    },
+    "root": { "inputs": { "gone": "gone", "home-manager": "home-manager", "nixpkgs": "nixpkgs" } }
+  },
+  "root": "root",
+  "version": 7
+}

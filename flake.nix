@@ -195,6 +195,13 @@
         # QEMU guests that run the base modules, for testing off a real machine.
         vm-aarch64 = mkHost "vm-aarch64" "aarch64-linux" ./nixos/hosts/vm;
         vm-x86_64 = mkHost "vm-x86_64" "x86_64-linux" ./nixos/hosts/vm;
+        # The same guest with the desktop on (GNOME, Ghostty, Chrome, Firefox Developer Edition),
+        # so the weekly bump's closure diff shows the browsers move (.github/workflows/flake-bump.yml).
+        # Built only by that workflow; evaluated with the other hosts.
+        desktop-x86_64 = mkHost "desktop-x86_64" "x86_64-linux" {
+          imports = [ ./nixos/hosts/vm ];
+          desktop.enable = true;
+        };
       };
     };
 }

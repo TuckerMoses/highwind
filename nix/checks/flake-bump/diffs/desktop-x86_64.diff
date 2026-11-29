@@ -1,0 +1,5 @@
+[1mfirefox-devedition[0m: 161.0b2 → 162.0b1, +1.2 MiB
+google-chrome: 158.0.8127.36 → 158.0.8127.70, -0.4 MiB
+glibc: +12.0 KiB
+linux: 6.18.64 → 6.18.70, +0.3 MiB
+new-thing: ∅ → 1.0, +8.0 KiB

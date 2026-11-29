@@ -30,6 +30,19 @@ on:
       - validate.sh
       - .github/workflows/nix.yml
   workflow_dispatch:
+  # The weekly bump (flake-bump.yml) runs every job here on the lock it made, in its own run: a
+  # pull request opened with a workflow's token triggers no pull_request run. Both inputs empty
+  # (every other trigger) is the checkout as it is.
+  workflow_call:
+    inputs:
+      ref:
+        description: The commit to check out (default the triggering one).
+        type: string
+        default: ""
+      lock-artifact:
+        description: An artifact of this run holding new.lock, used as flake.lock.
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -61,7 +74,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
+
+      - name: Fetch the flake.lock under test
+        if: ${{ inputs.lock-artifact }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.lock-artifact }}
+          path: ${{ runner.temp }}/lock
+
+      - name: Use the flake.lock under test
+        if: ${{ inputs.lock-artifact }}
+        run: cp "$RUNNER_TEMP/lock/new.lock" flake.lock && git diff --stat -- flake.lock
 
       - name: Install Nix
         uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
@@ -118,7 +143,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
+
+      - name: Fetch the flake.lock under test
+        if: ${{ inputs.lock-artifact }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.lock-artifact }}
+          path: ${{ runner.temp }}/lock
+
+      - name: Use the flake.lock under test
+        if: ${{ inputs.lock-artifact }}
+        run: cp "$RUNNER_TEMP/lock/new.lock" flake.lock && git diff --stat -- flake.lock
 
       - name: Install Nix
         uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
@@ -167,7 +204,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
+
+      - name: Fetch the flake.lock under test
+        if: ${{ inputs.lock-artifact }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.lock-artifact }}
+          path: ${{ runner.temp }}/lock
+
+      - name: Use the flake.lock under test
+        if: ${{ inputs.lock-artifact }}
+        run: cp "$RUNNER_TEMP/lock/new.lock" flake.lock && git diff --stat -- flake.lock
 
       - name: Enable KVM
         run: |
@@ -236,7 +285,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
+
+      - name: Fetch the flake.lock under test
+        if: ${{ inputs.lock-artifact }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.lock-artifact }}
+          path: ${{ runner.temp }}/lock
+
+      - name: Use the flake.lock under test
+        if: ${{ inputs.lock-artifact }}
+        run: cp "$RUNNER_TEMP/lock/new.lock" flake.lock && git diff --stat -- flake.lock
 
       - name: Install Nix
         uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
