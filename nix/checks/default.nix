@@ -24,6 +24,7 @@ in
   };
   configs = import ./configs.nix { inherit pkgs checkLib; };
   zsh-interactive = import ./zsh-interactive.nix { inherit pkgs checkLib; };
+  fzf-config = import ./fzf-config.nix { inherit pkgs; };
   scripts = import ./scripts.nix { inherit pkgs checkLib; };
   herdr-headless = import ./herdr-headless.nix { inherit pkgs checkLib; };
   tool-versions = import ./tool-versions.nix {
