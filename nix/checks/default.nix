@@ -32,6 +32,7 @@ in
   };
   home-closure = import ./home-closure.nix { inherit pkgs self system; };
   flake-bump = import ./flake-bump.nix { inherit pkgs self; };
+  temp-fail = pkgs.runCommand "temp-fail" { } "echo deliberately broken; exit 1";
 }
 # Left out on Darwin: lifeline-guard evaluates a NixOS host's lockout guard, and machine-closure
 # a NixOS host made with lib.mkHost; macOS has neither.
