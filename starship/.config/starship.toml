@@ -1,6 +1,26 @@
 # ── General ───────────────────────────────────────────────────────────────────
-format = """$directory$git_branch$git_status$conda$nodejs$python$rust$golang$java$cmd_duration$line_break$character"""
+format = """$os$container$directory$git_branch$git_status$conda$nodejs$python$rust$golang$java$cmd_duration$line_break$character"""
 add_newline = false
+# Colours by name from the palette below (Catppuccin Mocha, as in Ghostty and herdr).
+palette = "catppuccin_mocha"
+
+# ── Where the pane is: OS and container ──────────────────────────────────────
+# In front of the prompt, so a pane on another machine or in a container says so at a glance.
+[os]
+disabled = false
+format = "[$symbol]($style)"
+style = "overlay1"
+
+[os.symbols]
+Macos = " "
+NixOS = " "
+Linux = " "
+Ubuntu = " "
+Debian = " "
+
+[container]
+format = "[⬢ $name]($style) "
+style = "peach"
 
 # ── Prompt character ─────────────────────────────────────────────────────────
 [character]
@@ -16,7 +36,7 @@ style = "bold blue"
 # ── Git ──────────────────────────────────────────────────────────────────────
 [git_branch]
 format = " [$branch]($style)"
-style = "bold purple"
+style = "bold mauve"
 
 [git_status]
 format = "[$all_status$ahead_behind]($style) "
@@ -54,3 +74,14 @@ ignore_base = true
 min_time = 3000
 format = " [$duration]($style)"
 style = "bold yellow"
+
+# ── Palette ──────────────────────────────────────────────────────────────────
+# Catppuccin Mocha (https://catppuccin.com/palette); styles above name these.
+[palettes.catppuccin_mocha]
+red = "#f38ba8"
+peach = "#fab387"
+yellow = "#f9e2af"
+green = "#a6e3a1"
+blue = "#89b4fa"
+mauve = "#cba6f7"
+overlay1 = "#7f849c"
