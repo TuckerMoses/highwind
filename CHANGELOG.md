@@ -4,7 +4,12 @@ All notable changes to highwind.
 
 ## [Unreleased]
 
-Queued work lives in `docs/proposals/`.
+Work not yet in a pull request lives in the repository's issues.
+
+### Changed (how changes arrive)
+- A pull request is the proposal (merged accepts, closed rejects). `docs/proposals/` is retired: of its 13 files, 10 became issues #9 to #18 (labels `scout`, `needs-decision`, `waiting-upstream`, `needs-real-machine`) and 3 were overtaken (`mise-version-manager`, `jujutsu-adoption`, `quick-config-fixes`); all stay in git history
+- `/build-proposals` shrinks to what still needs a real machine: one pull request or `needs-real-machine` issue at a time, tried with `highwind-switch --sandbox`, `highwind-pkg try` and `host-vm` before anything goes live
+- `docs/plans/` is frozen as the record of what was built until 2026-11-29; pull request descriptions are the record from now on
 
 ### Added (testing any closure can use)
 - `highwind-switch --sandbox [--herdr [--no-attach]] [--keep] [--base DIR] [-- COMMAND]`: the closure's own user configuration, built with only `home.homeDirectory` changed to a throwaway home under `/tmp`, activated there (launchd agents, macOS defaults and systemd user services left out), its shell or COMMAND run there; refuses the real home, checks the real home's Nix profiles did not move, removes the home on exit. It is the sandbox program's new closure mode (`sandbox --closure FLAKE --config USER@HOST`), which also gains `--herdr`
