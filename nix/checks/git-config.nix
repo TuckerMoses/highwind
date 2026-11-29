@@ -1,5 +1,5 @@
-# git-config (issue #11): with the opinionated set on, ~/.config/git/config makes delta git's pager
-# and diff filter, sets histogram diffs and a few aliases (lg, recent, undo), and names no one: the
+# git-config (issue #11): with the opinionated set on, ~/.config/git/config makes delta the pager
+# of git diff, log and show and the interactive diff filter, sets histogram diffs and a few aliases (lg, recent, undo), and names no one: the
 # identity stays in the user's own ~/.gitconfig, which git reads after it and which therefore wins.
 # No second git is installed (programs.git.package = null), so a Mac's own git stays first.
 # highwind.opinionated.git.enable = false places nothing.
@@ -26,7 +26,8 @@ pkgs.runCommand "check-git-config" { } ''
   export HOME=$TMPDIR/h XDG_CONFIG_HOME=$TMPDIR/h/.config GIT_CONFIG_NOSYSTEM=1
   mkdir -p $XDG_CONFIG_HOME/git; cp $cfg $XDG_CONFIG_HOME/git/config
   get() { ${git} config --get "$1" || true; }
-  [[ "$(get core.pager)" == *delta* ]] || fail "core.pager is not delta: $(get core.pager)"
+  # Home Manager sets delta per command (diff, log, show, blame), not as core.pager.
+  for c in diff log show; do [[ "$(get pager.$c)" == */bin/delta ]] || fail "pager.$c is not delta: $(get pager.$c)"; done
   [[ "$(get interactive.diffFilter)" == *delta* ]] || fail "interactive.diffFilter is not delta: $(get interactive.diffFilter)"
   [ "$(get diff.algorithm)" = histogram ] || fail "diff.algorithm is not histogram: $(get diff.algorithm)"
   for a in lg recent undo; do [ -n "$(get alias.$a)" ] || fail "no alias $a"; done
