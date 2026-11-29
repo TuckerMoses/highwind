@@ -34,6 +34,7 @@ in
     inherit (inputs) nixpkgs;
   };
   home-closure = import ./home-closure.nix { inherit pkgs self system; };
+  git-config = import ./git-config.nix { inherit pkgs self system; };
   flake-bump = import ./flake-bump.nix { inherit pkgs self; };
   closure-testing = import ./closure-testing.nix { inherit pkgs self; };
   opinionated = import ./opinionated.nix { inherit pkgs self system; };

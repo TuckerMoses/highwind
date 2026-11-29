@@ -89,6 +89,15 @@ in
       flake.lock and each switchable with highwind.skills.<name>.enable = false) and its tool
       groups (highwind.opinionated.packages)
     '';
+    git.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Configure git in ~/.config/git/config: delta as its pager, histogram diffs, and the aliases
+        lg, recent and undo. It names no one (the identity stays in ~/.gitconfig, which git reads
+        after this file, so it wins on any key both set) and installs no git of its own.
+      '';
+    };
     skills.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -135,6 +144,38 @@ in
         else
           { };
     }
+
+    # ── git ────────────────────────────────────────────────────────────────────
+    # ~/.config/git/config, read before ~/.gitconfig: a machine's own identity and settings there
+    # keep winning. package = null: the machine's git stays the one on PATH (on macOS, Apple's).
+    (lib.mkIf (cfg.enable && cfg.git.enable) {
+      programs.git = {
+        enable = true;
+        package = null;
+        settings = {
+          diff.algorithm = "histogram";
+          diff.colorMoved = "default";
+          merge.conflictStyle = "zdiff3";
+          rerere.enabled = true;
+          fetch.prune = true;
+          push.autoSetupRemote = true;
+          branch.sort = "-committerdate";
+          alias = {
+            lg = "log --graph --oneline --decorate";
+            recent = "branch --sort=-committerdate --format=%(committerdate:relative)%09%(refname:short)";
+            undo = "reset --soft HEAD~1";
+          };
+        };
+      };
+      programs.delta = {
+        enable = true;
+        enableGitIntegration = true;
+        options = {
+          navigate = true;
+          line-numbers = true;
+        };
+      };
+    })
 
     (lib.mkIf (cfg.enable && cfg.skills.enable) {
       highwind.skills = {
