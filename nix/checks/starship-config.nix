@@ -37,8 +37,8 @@ pkgs.runCommand "check-starship-config"
     [ "''${f#\$os\$container}" = '${before}' ] || fail "the rest of the prompt is not what it was: $f"
     err=$(starship print-config 2>&1 >/dev/null) || fail "starship print-config failed: $err"
     [ -z "$err" ] || fail "starship print-config printed: $err"
-    out=$(cd $TMPDIR && starship module directory 2>&1)
-    [[ $out == *$'\e[1;38;2;137;180;250m'* ]] || fail "the directory module is not drawn in the palette's blue (#89b4fa): $(printf %q "$out")"
+    drawn=$(cd $TMPDIR && starship module directory 2>&1)
+    [[ $drawn == *$'\e[1;38;2;137;180;250m'* ]] || fail "the directory module is not drawn in the palette's blue (#89b4fa): $(printf %q "$drawn")"
     [ -n "$(starship module os 2>&1)" ] || fail "the os module draws nothing"
     echo "starship-config: palette catppuccin_mocha covers every style, os and container in front, the rest unchanged"
     touch $out
