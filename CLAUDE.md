@@ -160,7 +160,10 @@ history).
   waits on the owner is a pull request to try with `highwind-switch --sandbox`, not an issue. An issue with no owner
   comment for six weeks expires: the scout closes it with one line.
 - **Whoever starts on an issue marks it first** with a comment whose first line is `In progress: <branch>`; nobody
-  starts on an issue so marked (the scout skips it, expiry included, and lists it in its report).
+  starts on an issue so marked (the scout skips it, expiry included, and lists it in its report). A mark is honoured
+  only while fresh: older than two weeks with no open pull request referencing the issue, it has lapsed, and the scout
+  says so in a comment, removes it and treats the issue as unmarked. A mark never counts as an owner comment, so the
+  six-week expiry still runs from the owner's last comment or the issue's creation.
 - **Closing is the cheap default.** Nothing is lost: the text stays in the closed issue, and it can be reopened. An
   idea nobody is turning into a pull request is not filed at all.
 
