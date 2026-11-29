@@ -23,6 +23,7 @@ eval "$(starship init zsh)"
 # ── fzf (fuzzy finder) & atuin (shell history) ──────────────────────────────
 # zsh-vi-mode overrides keybindings, so these must be re-sourced in its callback
 function zvm_after_init() {
+  [[ -r "$HOME/.config/highwind/fzf.zsh" ]] && source "$HOME/.config/highwind/fzf.zsh"
   source <(fzf --zsh)
   command -v atuin &>/dev/null && eval "$(atuin init zsh)"
 }
