@@ -16,6 +16,12 @@ in
     inherit (inputs) home-manager nixpkgs;
     homeModule = self.homeManagerModules.default;
   };
+  skills = import ./skills.nix {
+    inherit pkgs;
+    inherit (inputs) home-manager nixpkgs;
+    homeModule = self.homeManagerModules.default;
+    opinionatedModule = self.homeManagerModules.opinionated;
+  };
   configs = import ./configs.nix { inherit pkgs checkLib; };
   zsh-interactive = import ./zsh-interactive.nix { inherit pkgs checkLib; };
   scripts = import ./scripts.nix { inherit pkgs checkLib; };

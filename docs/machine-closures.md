@@ -93,6 +93,56 @@ Project-level instructions stay in each project's own `CLAUDE.md`.
 
 Anything Home Manager can do may be added here (`home.file`, `home.packages`, `programs.*`).
 
+## Skill sets
+
+`highwind.skills.<name> = { source = <folder>; enable = true; }` links a folder at
+`~/.claude/skills/<name>` (the only place the module knows a harness's directory, so another
+harness is one line there). A source is a folder with a `SKILL.md` (one skill) or a
+`.claude-plugin/plugin.json` (a plugin of skills; Claude Code loads it as `<name>@skills-dir`).
+Only a plugin's skills are relied on; whether its hooks, agents, commands and MCP servers load from a
+link is not established, so do not link a plugin for them. An entry with
+neither file is refused when the closure is evaluated. In store mode every link is a read-only
+store link; in checkout mode highwind's own skills link into `highwind.checkout`. A path that
+exists and is not a Home Manager link stops the switch: move it away first (on a machine where
+the `skills` CLI placed `herdr` or `tuicr`, that is those two).
+
+```nix
+highwind.skills.mine.source = ../skills/mine;   # a skill of this closure
+highwind.skills.tuicr.enable = false;           # one the base would link
+```
+
+**The base** links the skills of the tools it installs, each with its own switch: `herdr` and
+`tuicr` (from the tools' own repositories, at the tags of the releases the base ships: Apache-2.0
+and MIT) and highwind's two project skills `add-machine-closure` and `install-nixos`.
+
+**The opinionated set** is a second module, `highwind.homeManagerModules.opinionated`, that
+`mkHome` does not import. A closure opts in, and any entry has its own switch:
+
+```nix
+mkHome "alice" "x86_64-linux" {
+  imports = [ highwind.homeManagerModules.opinionated ];
+  highwind.opinionated.enable = true;
+  highwind.skills.frontend-design.enable = false;
+}
+```
+
+It links `claude-materia` and `vault` (`TuckerMoses/claude-materia`, MIT), `skill-creator` and
+`frontend-design` (`anthropics/claude-plugins-official`, `plugins/<name>`, Apache-2.0) and
+`mattpocock-skills` (`mattpocock/skills` at the commit the official marketplace pins, MIT; the
+repository root is the plugin and its `plugin.json` lists what it exposes, so `in-progress`,
+`deprecated` and `misc` do not load). All three sources are highwind inputs (`flake = false`),
+pinned in highwind's `flake.lock`, so they move when the closure bumps highwind. To move one
+without that, pin it in the closure and make highwind follow:
+
+```nix
+inputs.claude-materia = { url = "github:TuckerMoses/claude-materia"; flake = false; };
+inputs.highwind.inputs.claude-materia.follows = "claude-materia";
+```
+
+then `nix flake update claude-materia` moves only that input. The same works for
+`claude-plugins-official` and `mattpocock-skills`. If the closure also has the plugins installed
+from a marketplace, uninstall them in the same step, or they load twice.
+
 ## Packages
 
 The command-line tools a person wants are personal, so their list lives in the closure; the

@@ -74,6 +74,8 @@ let
     t:
     t == ".oh-my-zsh"
     || lib.hasPrefix ".local/share/highwind/" t
+    # highwind.skills links (the skills check covers them)
+    || lib.hasPrefix ".claude/skills/" t
     || lib.elem t data.homeManagerTargets;
   placed =
     h: lib.filter (t: !excluded t) (map (f: f.target) (lib.attrValues h.config.home.file)) ++ nvimCopied;

@@ -14,6 +14,31 @@
       url = "github:nix-community/disko";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # The agent skills of the tools the base installs, as plain source (nix/home-manager/skills.nix).
+    # Each is pinned to the tag of the release the base ships, so skill and tool agree.
+    herdr-skills = {
+      url = "github:herdrdev/herdr/v0.9.5";
+      flake = false;
+    };
+    tuicr-skills = {
+      url = "github:agavra/tuicr/v0.30.0";
+      flake = false;
+    };
+    # The sources of the opt-in skill set (nix/home-manager/opinionated.nix). A closure may pin
+    # one itself and point this at it with `inputs.highwind.inputs.<name>.follows`.
+    claude-materia = {
+      url = "github:TuckerMoses/claude-materia";
+      flake = false;
+    };
+    claude-plugins-official = {
+      url = "github:anthropics/claude-plugins-official";
+      flake = false;
+    };
+    # The commit the official marketplace pins for mattpocock-skills.
+    mattpocock-skills = {
+      url = "github:mattpocock/skills/49dd158d1076134a641b33efb035946536778336";
+      flake = false;
+    };
   };
 
   outputs =
@@ -98,6 +123,9 @@
       # ── Home Manager module ──────────────────────────────────────────────────
       # Closed over self, so it takes its packages from self.packages (see the module).
       homeManagerModules.default = import ./nix/home-manager self;
+      # Opt-in, never imported by the default module or lib.mkHome: a closure imports it and sets
+      # highwind.opinionated.enable (nix/home-manager/opinionated.nix).
+      homeManagerModules.opinionated = import ./nix/home-manager/opinionated.nix self;
 
       # ── Standalone Home Manager configurations ──────────────────────────────
       # Test fixtures only: a real user's configuration lives in that machine's own flake
