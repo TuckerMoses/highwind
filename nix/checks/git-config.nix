@@ -17,7 +17,8 @@ let
 in
 assert lib.assertMsg (on.config.programs.git.enable) "git-config: the opinionated set does not configure git (programs.git)";
 assert lib.assertMsg (on.config.programs.git.package == null) "git-config: the set installs a git package of its own";
-assert lib.assertMsg (!(builtins.pathExists "${files off}/.config/git/config")) "git-config: git.enable = false still places ~/.config/git/config";
+# At evaluation, not by reading a built path: nix flake check --no-build must not build.
+assert lib.assertMsg (!off.config.programs.git.enable) "git-config: git.enable = false still configures git";
 pkgs.runCommand "check-git-config" { } ''
   fail() { echo "git-config: FAIL: $*" >&2; exit 1; }
   cfg=${files on}/.config/git/config
