@@ -15,6 +15,7 @@ let
   files = hm: hm.activationPackage + "/home-files";
   git = "${pkgs.git}/bin/git";
 in
+assert lib.assertMsg (on.config.programs.git.enable) "git-config: the opinionated set does not configure git (programs.git)";
 assert lib.assertMsg (on.config.programs.git.package == null) "git-config: the set installs a git package of its own";
 assert lib.assertMsg (!(builtins.pathExists "${files off}/.config/git/config")) "git-config: git.enable = false still places ~/.config/git/config";
 pkgs.runCommand "check-git-config" { } ''
