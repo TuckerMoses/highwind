@@ -91,7 +91,10 @@ pkgs.runCommand "check-closure-testing" {
   done
   printf '%s\n' "\$@" > "$t/nix-\$sub-args"
   case \$sub in
-    eval) cat "$t/eval.out" ;;
+    eval)
+      # A flake that exports packages.<system>.sandbox answers only when $t/exports-sandbox exists.
+      case "\$*" in *"#packages."*".sandbox.name"*) [ -e "$t/exports-sandbox" ] && echo sandbox && exit 0; exit 1 ;; esac
+      cat "$t/eval.out" ;;
     build) cat "$t/build.out" ;;
     shell) while (( \$# )) && [[ \$1 != --command ]]; do shift; done; shift; exec "\$@" ;;
     run) exit 0 ;;
@@ -124,6 +127,12 @@ pkgs.runCommand "check-closure-testing" {
   grep -qx -- --closure <<<"$args" && grep -qx alice@myhost <<<"$args" || fail "--sandbox did not pass the closure and config on: $args"
   "$sw" --sandbox --flake "$t/closure" --config alice@myhost --base "$t/closure" -- true >/dev/null 2>&1 || fail "--sandbox --base (nix run) failed"
   grep -qxF "$t/closure#sandbox" "$t/nix-run-args" || fail "--sandbox --base did not run the base's sandbox: $(cat "$t/nix-run-args")"
+  # A flake that exports a sandbox itself (highwind, for its own fixtures) runs its own.
+  touch "$t/exports-sandbox"
+  "$sw" --sandbox --flake "$t/closure" --config alice@myhost -- true >/dev/null 2>&1 || fail "--sandbox on a flake with its own sandbox failed"
+  grep -qxF "$t/closure#sandbox" "$t/nix-run-args" && ! grep -qx -- --inputs-from "$t/nix-run-args" \
+    || fail "--sandbox on a flake that exports a sandbox did not run that one: $(cat "$t/nix-run-args")"
+  rm -f "$t/exports-sandbox"
   # With it: that program, here the real one from this build.
   export HIGHWIND_SANDBOX=${d.sandbox}/bin/sandbox
   res=$("$sw" --sandbox --flake "$t/closure" --config alice@myhost --base "$t/closure" -- \
