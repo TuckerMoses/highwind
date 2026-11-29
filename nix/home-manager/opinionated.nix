@@ -36,7 +36,18 @@ self:
 let
   cfg = config.highwind.opinionated;
   src = self.inputs;
-  read = import ../lib/package-lists.nix { inherit lib; };
+  # The lists' unstable. lines (unstable.uv) resolve on any pkgs: lib.mkHome's carries unstable,
+  # and elsewhere (plain nixpkgs, the NixOS option highwind.users) highwind's own
+  # nixpkgs-unstable stands in.
+  read =
+    args:
+    import ../lib/package-lists.nix { inherit lib; } (
+      {
+        inherit pkgs;
+        unstable = src.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+      }
+      // args
+    );
 
   # ── Tool groups ────────────────────────────────────────────────────────────
   # Name, list file, and whether the group is on when the set is.
@@ -56,7 +67,6 @@ let
   results = lib.mapAttrs (
     _: g:
     read {
-      inherit pkgs;
       files = [ g.file ];
       inherit (cfg.packages) exclude;
     }
@@ -67,7 +77,6 @@ let
 
   # The closure's own lists naming what the set already provides: the line can go.
   own = read {
-    inherit pkgs;
     files = config.highwind.packageLists;
   };
   doubled = lib.filter (a: cfg.packages.provided ? ${a}) own.attrs;

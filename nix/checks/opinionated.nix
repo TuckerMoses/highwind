@@ -5,7 +5,9 @@
 # Evaluated beside it: imported but off adds no package; a group's switch; exclude drops one
 # tool and an exclude naming nothing is refused (a failed assertion throws on any access, so only
 # the refusal is checked); skills.enable = false keeps the tools and links
-# no skill; a closure list naming a tool the set has is warned about; provided says what is in.
+# no skill; a closure list naming a tool the set has is warned about; provided says what is in;
+# and on a plain nixpkgs pkgs, with no unstable in it (any route but lib.mkHome, such as the
+# NixOS option highwind.users), the set's and a closure list's unstable. lines still resolve.
 {
   pkgs,
   self,
@@ -52,6 +54,23 @@ let
     highwind.packageLists = [ ./opinionated/own.txt ];
   };
 
+  # As a route other than lib.mkHome builds a home: nixpkgs as it is, no unstable attribute.
+  plain = self.inputs.home-manager.lib.homeManagerConfiguration {
+    pkgs = self.inputs.nixpkgs.legacyPackages.${system};
+    modules = [
+      self.homeManagerModules.default
+      self.homeManagerModules.opinionated
+      {
+        home.username = "test";
+        home.homeDirectory = import ../lib/home-directory.nix { inherit lib; } system "test";
+        home.stateVersion = "26.05";
+        highwind.enable = true;
+        highwind.opinionated.enable = true;
+        highwind.packageLists = [ ./package-lists/common.txt ];
+      }
+    ];
+  };
+
   provided = general.config.highwind.opinionated.packages.provided;
   wantDoubled = "highwind.packageLists: ripgrep is also in the opinionated group general; its line in the closure's list can go.";
   linked = hm: lib.attrNames hm.config.highwind.skills;
@@ -76,6 +95,10 @@ assert check (!(builtins.tryEval typo.activationPackage.drvPath).success) "an ex
 assert check (lib.elem "ripgrep" (names toolsOnly)) "skills.enable = false dropped the tools";
 assert check (!(lib.elem "claude-materia" (linked toolsOnly))) "skills.enable = false still links claude-materia";
 assert check (lib.elem "claude-materia" (linked general)) "the set on does not link claude-materia";
+assert check (!(self.inputs.nixpkgs.legacyPackages.${system} ? unstable)) "plain nixpkgs has an unstable attribute, so the plain case tests nothing";
+assert check ((builtins.tryEval plain.activationPackage.drvPath).success) "on a plain nixpkgs pkgs the set does not evaluate (unstable. lines)";
+assert check (lib.elem "uv" (names plain)) "on a plain nixpkgs pkgs the set's unstable.uv is not installed";
+assert check (lib.elem "cowsay" (names plain)) "on a plain nixpkgs pkgs a closure list's unstable.cowsay is not installed";
 assert check (lib.elem wantDoubled doubled.config.warnings) "no warning for a closure list naming ripgrep: ${builtins.toJSON doubled.config.warnings}";
 pkgs.runCommand "check-opinionated" { } ''
   fail() { echo "opinionated: FAIL: $*" >&2; exit 1; }
@@ -99,6 +122,6 @@ pkgs.runCommand "check-opinionated" { } ''
         || fail "bin/$n of $p differs from the base's $(readlink -f "$o"); the base's copy would shadow it"
     done
   done
-  echo "opinionated: the set with both groups builds on ${system}; switches, exclude and its typo guard, tools without skills, the doubled-line warning, and no program of the set shadowed by the base all hold"
+  echo "opinionated: the set with both groups builds on ${system}; switches, exclude and its typo guard, tools without skills, the doubled-line warning, no program of the set shadowed by the base, and unstable. lines on a plain nixpkgs all hold"
   touch $out
 ''

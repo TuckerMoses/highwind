@@ -56,11 +56,6 @@ let
       highwind.checkout = "/test/checkout";
     };
   };
-  # Skills only: the opinionated tool groups (check opinionated) need lib.mkHome's pkgs, which
-  # has unstable; the plain nixpkgs here does not.
-  noTools = {
-    highwind.opinionated.packages.general.enable = false;
-  };
   # The opt-in set: absent or off, a closure links exactly what the base does.
   opinionated = [
     "claude-materia"
@@ -72,17 +67,11 @@ let
   opHomes = {
     imported = mkHome { imports = [ opinionatedModule ]; };
     on = mkHome {
-      imports = [
-        opinionatedModule
-        noTools
-      ];
+      imports = [ opinionatedModule ];
       highwind.opinionated.enable = true;
     };
     some = mkHome {
-      imports = [
-        opinionatedModule
-        noTools
-      ];
+      imports = [ opinionatedModule ];
       highwind.opinionated.enable = true;
       highwind.skills.vault.enable = false;
       highwind.skills.mattpocock-skills.enable = false;
