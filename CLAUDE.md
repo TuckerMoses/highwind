@@ -159,6 +159,8 @@ history).
   its label until one can be opened). A `needs-real-machine` becomes a draft pull request carrying that label, so what
   waits on the owner is a pull request to try with `highwind-switch --sandbox`, not an issue. An issue with no owner
   comment for six weeks expires: the scout closes it with one line.
+- **Whoever starts on an issue marks it first** with a comment whose first line is `In progress: <branch>`; nobody
+  starts on an issue so marked (the scout skips it, expiry included, and lists it in its report).
 - **Closing is the cheap default.** Nothing is lost: the text stays in the closed issue, and it can be reopened. An
   idea nobody is turning into a pull request is not filed at all.
 

@@ -28,7 +28,9 @@ plugin pin.
 
 - A **pull request**: fetch it and read its description and diff. Note what it claims and what it
   says a real machine has to show.
-- An **issue** with no draft yet: read it; its first lines say what closes it. Write the change on a plain branch
+- An **issue** with no draft yet: skip it if a comment's first line starts `In progress:` (someone has
+  started it); otherwise mark it first with a comment `In progress: feat/<name>`. Read it; its first
+  lines say what closes it. Write the change on a plain branch
   (`feat/<name>`) in a worktree made by hand (`git worktree add .claude/worktrees/<name> -b feat/<name>
   origin/master`), with a flake check that fails without it (shown failing on a broken input, as
   `CLAUDE.md` requires), push it and open a pull request that says `Closes #<n>`. Then continue with
