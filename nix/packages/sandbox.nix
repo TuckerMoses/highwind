@@ -95,6 +95,11 @@ writeShellApplication {
         kill "$server_pid" 2>/dev/null || true
         wait "$server_pid" 2>/dev/null || true
       fi
+      # atuin's daemon: with [daemon] autostart any prompt in the sandbox starts it (the shell
+      # records each command through it), and it would outlive the throwaway HOME.
+      if (( home_ok )) && declare -F inenv >/dev/null && inenv sh -c 'command -v atuin' >/dev/null 2>&1; then
+        inenv atuin daemon stop >/dev/null 2>&1 || true
+      fi
       if [[ -n "$tmux_tmpdir" ]]; then
         for sock in "$tmux_tmpdir/tmux-$(id -u)"/*; do
           if [[ -S "$sock" ]]; then inenv tmux -S "$sock" kill-server >/dev/null 2>&1 || true; fi
