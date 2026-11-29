@@ -110,8 +110,23 @@ config=${config:-$user@${host%%.*}}
 if ((sandbox)); then
   [[ -e $flake/flake.nix ]] || die "no flake.nix in $flake (use --flake DIR)"
   flake=$(cd "$flake" && pwd)
-  sb=${HIGHWIND_SANDBOX:?this highwind-switch was built without its sandbox}
-  exec "$sb" --closure "$flake" --config "$config" ${base:+--base "$base"} "${sbargs[@]}" -- "${cmd[@]}"
+  # The sandbox program (nix/packages/sandbox.nix) of the highwind under test: the --base
+  # checkout's; else the flake's own when it exports one (highwind itself, for its fixtures);
+  # else the one the closure pins (its input must be called highwind, as for --base). Fetched on
+  # first use, so highwind-switch itself stays small. $HIGHWIND_SANDBOX names another.
+  if [[ -n ${HIGHWIND_SANDBOX:-} ]]; then
+    sb=("$HIGHWIND_SANDBOX")
+  elif [[ -n $base ]]; then
+    sb=(nix "${nixFlags[@]}" run "$base#sandbox" --)
+  else
+    sys=$(nix "${nixFlags[@]}" eval --impure --raw --expr builtins.currentSystem)
+    if nix "${nixFlags[@]}" eval --raw "$flake#packages.$sys.sandbox.name" > /dev/null 2>&1; then
+      sb=(nix "${nixFlags[@]}" run "$flake#sandbox" --)
+    else
+      sb=(nix "${nixFlags[@]}" run --inputs-from "$flake" "highwind#sandbox" --)
+    fi
+  fi
+  exec "${sb[@]}" --closure "$flake" --config "$config" ${base:+--base "$base"} "${sbargs[@]}" -- "${cmd[@]}"
 fi
 
 state=${XDG_STATE_HOME:-$HOME/.local/state}

@@ -1,6 +1,9 @@
 # closure-testing: the three tools any machine closure can test with, none of which names a
 # machine (docs/machine-closures.md, "Trying a change").
 #
+# - highwind-switch stays small: its closure holds no sandbox and none of the base's full tools
+#   (go, cargo, rustc would follow into every home that installs it, a Mac's included); --sandbox
+#   runs the sandbox from the closure's own pinned highwind (nix run --inputs-from), or from --base.
 # - highwind-switch --sandbox: with a fake nix, the closure's configuration is evaluated with
 #   only home.homeDirectory changed to the throwaway HOME and with launchd agents, macOS defaults
 #   and systemd user services forced off; its activation runs in that HOME (as that HOME's user,
@@ -62,7 +65,10 @@ assert check (
   guest.system.build.toplevel.drvPath == host.config.system.build.toplevel.drvPath
 ) "the guest module changes the host's own system";
 assert check (lib.elem "host-vm" (map (p: p.name or "") host.config.environment.systemPackages)) "a host made with lib.mkHost has no host-vm";
-pkgs.runCommand "check-closure-testing" { nativeBuildInputs = [ pkgs.jq ]; } ''
+pkgs.runCommand "check-closure-testing" {
+  nativeBuildInputs = [ pkgs.jq ];
+  switchClosure = pkgs.closureInfo { rootPaths = [ d.highwind-switch ]; };
+} ''
   set -euo pipefail
   fail() { echo "closure-testing: FAIL: $*" >&2; exit 1; }
   t=$TMPDIR/ct
@@ -71,19 +77,27 @@ pkgs.runCommand "check-closure-testing" { nativeBuildInputs = [ pkgs.jq ]; } ''
   export HOME=$t/home
   mkdir -p "$HOME"
 
+  # ── highwind-switch's own closure ────────────────────────────────────────
+  big=$(grep -E -- '-(sandbox|highwind-tools|go-[0-9]|cargo-[0-9]|rustc-[0-9])' "$switchClosure/store-paths" || true)
+  [ -z "$big" ] || fail "highwind-switch's closure holds the sandbox or the full tools, which every home installing it would carry: $big"
+
   # ── A fake nix ───────────────────────────────────────────────────────────
   # eval: records its arguments, prints $t/eval.out. build: prints $t/build.out. shell: records
   # its arguments and runs what follows --command.
   cat > "$t/bin/nix" <<EOF
   #!${pkgs.runtimeShell}
   for a in "\$@"; do
-    case \$a in eval|build|shell) sub=\$a; break ;; esac
+    case \$a in eval|build|shell|run) sub=\$a; break ;; esac
   done
   printf '%s\n' "\$@" > "$t/nix-\$sub-args"
   case \$sub in
-    eval) cat "$t/eval.out" ;;
+    eval)
+      # A flake that exports packages.<system>.sandbox answers only when $t/exports-sandbox exists.
+      case "\$*" in *"#packages."*".sandbox.name"*) [ -e "$t/exports-sandbox" ] && echo sandbox && exit 0; exit 1 ;; esac
+      cat "$t/eval.out" ;;
     build) cat "$t/build.out" ;;
     shell) while (( \$# )) && [[ \$1 != --command ]]; do shift; done; shift; exec "\$@" ;;
+    run) exit 0 ;;
   esac
   EOF
   chmod +x "$t/bin/nix"
@@ -104,6 +118,23 @@ pkgs.runCommand "check-closure-testing" { nativeBuildInputs = [ pkgs.jq ]; } ''
   echo "/fake.drv" > "$t/eval.out"
   echo "$gen" > "$t/build.out"
   sw=${d.highwind-switch}/bin/highwind-switch
+  # Without HIGHWIND_SANDBOX: the sandbox comes from the closure's pinned highwind, or from --base.
+  unset HIGHWIND_SANDBOX
+  "$sw" --sandbox --flake "$t/closure" --config alice@myhost -- true >/dev/null 2>&1 || fail "highwind-switch --sandbox (nix run) failed"
+  args=$(cat "$t/nix-run-args")
+  grep -qx -- --inputs-from <<<"$args" && grep -qxF "$t/closure" <<<"$args" && grep -qx 'highwind#sandbox' <<<"$args" \
+    || fail "--sandbox did not run highwind#sandbox from the closure's inputs: $args"
+  grep -qx -- --closure <<<"$args" && grep -qx alice@myhost <<<"$args" || fail "--sandbox did not pass the closure and config on: $args"
+  "$sw" --sandbox --flake "$t/closure" --config alice@myhost --base "$t/closure" -- true >/dev/null 2>&1 || fail "--sandbox --base (nix run) failed"
+  grep -qxF "$t/closure#sandbox" "$t/nix-run-args" || fail "--sandbox --base did not run the base's sandbox: $(cat "$t/nix-run-args")"
+  # A flake that exports a sandbox itself (highwind, for its own fixtures) runs its own.
+  touch "$t/exports-sandbox"
+  "$sw" --sandbox --flake "$t/closure" --config alice@myhost -- true >/dev/null 2>&1 || fail "--sandbox on a flake with its own sandbox failed"
+  grep -qxF "$t/closure#sandbox" "$t/nix-run-args" && ! grep -qx -- --inputs-from "$t/nix-run-args" \
+    || fail "--sandbox on a flake that exports a sandbox did not run that one: $(cat "$t/nix-run-args")"
+  rm -f "$t/exports-sandbox"
+  # With it: that program, here the real one from this build.
+  export HIGHWIND_SANDBOX=${d.sandbox}/bin/sandbox
   res=$("$sw" --sandbox --flake "$t/closure" --config alice@myhost --base "$t/closure" -- \
     ${pkgs.runtimeShell} -c 'echo "inside=$HOME"; probe' 2>&1) || fail "highwind-switch --sandbox failed: $res"
   sbhome=$(sed -n 's/^HOME=//p' "$t/activated")
