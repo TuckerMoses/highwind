@@ -3,13 +3,21 @@
 # comment; blank lines are skipped. A path starting with `unstable.` (unstable.uv) is taken from
 # nixpkgs-unstable, where lib.mkHome's pkgs carries it.
 #
-# Returns { packages; warnings; errors; }: an attribute that is missing, or is not a package,
+# Called as `read { pkgs; files; exclude ? [ ]; }`. A line whose attribute is in `exclude` is
+# dropped before it is looked up (the opinionated module's highwind.opinionated.packages.exclude).
+#
+# Returns { packages; attrs; excluded; warnings; errors; }: `attrs` are the attribute paths of
+# `packages`, `excluded` the ones `exclude` dropped. An attribute that is missing, or is not a package,
 # is an error naming the file and the line; one that exists but whose meta.platforms leave out
 # this system (lib.meta.availableOn, which also honours meta.badPlatforms) is skipped with a
 # warning, so one list can serve a Mac and a Linux machine. Only meta is read here, so an unfree
 # or broken package still fails later with nixpkgs' own message when it is built.
 { lib }:
-pkgs: files:
+{
+  pkgs,
+  files,
+  exclude ? [ ],
+}:
 let
   platform = pkgs.stdenv.hostPlatform;
 
@@ -41,11 +49,15 @@ let
     else
       { package = p; };
 
-  results = map resolve (lib.concatMap entries files);
+  all = lib.concatMap entries files;
+  kept = lib.filter (e: !lib.elem e.attr exclude) all;
+  results = map (e: resolve e // { inherit (e) attr; }) kept;
   pick = k: lib.concatMap (r: lib.optional (r ? ${k}) r.${k}) results;
 in
 {
   packages = pick "package";
+  attrs = map (r: r.attr) (lib.filter (r: r ? package) results);
+  excluded = lib.unique (map (e: e.attr) (lib.filter (e: lib.elem e.attr exclude) all));
   warnings = pick "warning";
   errors = pick "error";
 }

@@ -213,10 +213,14 @@ Design and reasons: `docs/design/nix-dotfiles.md`; how a machine's own flake use
   plugin folders into `~/.claude/skills` (the one place that names a harness's directory); the base fills in
   `herdr`, `tuicr` (inputs `herdr-skills`, `tuicr-skills`, pinned to the shipped releases) and its own
   `add-machine-closure` and `install-nixos`. `homeManagerModules.opinionated` (`nix/home-manager/opinionated.nix`)
-  is a separate opt-in module that sets more entries from public repositories (inputs `claude-materia`,
-  `claude-plugins-official`, `mattpocock-skills`); `default` and `mkHome` never import it, and the `skills`
-  check proves the base is the same with it absent or off. That file and those inputs are the one place the
-  public-tree rule lets this repo name someone's skill repositories. See `docs/machine-closures.md`, "Skill sets".
+  is a separate opt-in module (`highwind.opinionated.enable`) with two halves: skill entries from public
+  repositories (inputs `claude-materia`, `claude-plugins-official`, `mattpocock-skills`;
+  `highwind.opinionated.skills.enable`) and a tool set, the lists `nix/home-manager/opinionated/<group>.txt`
+  (`general`, on; `hardware`, off), each group with `highwind.opinionated.packages.<group>.enable`, minus
+  `highwind.opinionated.packages.exclude`. `default` and `mkHome` never import it; the `skills` check proves
+  the base is the same with it absent or off, and `opinionated` builds a fixture with everything on. That file,
+  its lists and those inputs are the one place the public-tree rule lets this repo name someone's skill
+  repositories and tool choices. See `docs/machine-closures.md`, "Skill sets".
 - **Packages:** `highwind.packageLists` takes plain-text files from the machine closure (`packages/<name>.txt`, one
   nixpkgs attribute per line; `nix/lib/package-lists.nix` reads them): a missing attribute fails the evaluation
   with the file and line, a package not built for the system is skipped with a warning. `highwind-pkg

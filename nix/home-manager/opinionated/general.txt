@@ -1,0 +1,26 @@
+# The opinionated tool set, group "general": command-line tools for every machine that turns on
+# highwind.opinionated.enable (highwind.opinionated.packages.general.enable, on by default).
+# One nixpkgs attribute per line, read by nix/lib/package-lists.nix. A closure drops one with
+# highwind.opinionated.packages.exclude = [ "<attr>" ]; it adds its own through its own lists.
+# Compilers and language runtimes do not belong here: they go in a project's own dev shell.
+btop
+chafa
+exiftool
+fd
+file
+git-filter-repo
+glow
+htmldoc
+htop
+imagemagick
+netcat-gnu
+p7zip
+pandoc
+poppler-utils
+python3Packages.grip
+ripgrep
+stow
+unstable.uv   # stable lags behind; uv versions its cache and lockfiles, and an older uv may refuse them
+watch
+wget
+yazi

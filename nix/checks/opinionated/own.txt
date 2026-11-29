@@ -1,0 +1,3 @@
+# a closure list that repeats a tool of the set
+ripgrep
+hello

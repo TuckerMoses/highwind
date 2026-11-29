@@ -100,7 +100,10 @@ let
   herdrPlugins = d.herdr-plugins.plugins;
 
   # ── Package lists ──────────────────────────────────────────────────────────
-  lists = import ../lib/package-lists.nix { inherit lib; } pkgs cfg.packageLists;
+  lists = import ../lib/package-lists.nix { inherit lib; } {
+    inherit pkgs;
+    files = cfg.packageLists;
+  };
   herdrPluginLinks = ''
     highwindHerdrPlugins() {
       local list id want kind got

@@ -33,7 +33,10 @@ let
 
   # A configuration with a failed assertion throws on any access, so the message is read from
   # the reader the module turns into assertions, and the throw is caught on its own below.
-  badMessages = (import ../lib/package-lists.nix { inherit lib; } hm.pkgs [ broken ]).errors;
+  badMessages = (import ../lib/package-lists.nix { inherit lib; } {
+    pkgs = hm.pkgs;
+    files = [ broken ];
+  }).errors;
   wantMessage = "${toString broken}, line 2: nixpkgs has no attribute no-such-package-anywhere";
   wantWarning = "highwind.packageLists: ${toString common}, line ${foreignLine}: ${foreign} is not available on ${system}; skipped";
 in

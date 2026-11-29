@@ -144,6 +144,33 @@ then `nix flake update claude-materia` moves only that input. The same works for
 `claude-plugins-official` and `mattpocock-skills`. If the closure also has the plugins installed
 from a marketplace, uninstall them in the same step, or they load twice.
 
+The same module also carries a **tool set**: package lists in highwind
+(`nix/home-manager/opinionated/<group>.txt`, read like a closure's own lists), in groups, each with
+a switch. A closure takes a group, minus any single tool, and adds its own through its own lists:
+
+```nix
+highwind.opinionated.enable = true;
+highwind.opinionated.skills.enable = false;           # tools only: skills installed some other way
+highwind.opinionated.packages.general.enable = true;  # on by default: everyday command-line tools
+highwind.opinionated.packages.hardware.enable = true; # off by default: embedded and hardware work
+highwind.opinionated.packages.exclude = [ "yazi" ];   # one tool of a group, left out
+```
+
+- An exclusion that names nothing in an enabled group fails the evaluation, so a typo shows.
+  Exclusion exists only here: a closure's own lists need none, since deleting the line is the
+  exclusion.
+- A closure list that names a tool the set already installs gets a warning at each switch; the
+  line can go.
+- Where a tool of the set and the base ship the same file, the base's copy wins (the set is low
+  priority). For licence man pages that is harmless; the `opinionated` check fails if a *program*
+  of the set would be shadowed by a different one of the base.
+- `highwind-pkg add` refuses a tool the set installs (naming the group) or excludes (pointing at
+  the exclude line). `highwind-pkg remove` of a tool only the set installs prints the
+  `exclude` line to set instead. `highwind.opinionated.packages.provided` (read-only) is what the
+  groups install on this machine.
+- To promote a tool to every machine that takes the set: a highwind pull request adding its line
+  to a group. `highwind-pkg add` stays the quick local route.
+
 ## Packages
 
 The command-line tools a person wants are personal, so their list lives in the closure; the

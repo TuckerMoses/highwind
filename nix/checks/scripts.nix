@@ -170,8 +170,8 @@ checkLib.mkCheck "scripts" { path = [ pkgs.diffutils ]; } ''
   cp "$c/packages/common.txt" "$pk/original"
   git -C "$c" init -q
   git -C "$c" add flake.nix packages/common.txt
-  answer() {  # <lists JSON array> <attrs JSON object>
-    printf '{"lists": %s, "attrs": %s}\n' "$1" "$2" > "$pk/eval.json"
+  answer() {  # <lists JSON array> <attrs JSON object> [<provided JSON object> <excluded JSON array>]
+    printf '{"lists": %s, "attrs": %s, "provided": %s, "excluded": %s}\n' "$1" "$2" "''${3:-{\}}" "''${4:-[]}" > "$pk/eval.json"
   }
   reads='["${builtins.storeDir}/x-source/packages/common.txt"]'
   echo 0 > "$pk/switch.rc"
@@ -221,5 +221,28 @@ checkLib.mkCheck "scripts" { path = [ pkgs.diffutils ]; } ''
   ! res=$(hp add hello) || fail "add with a failing switch succeeded: $res"
   [[ "$res" == *"put back as it was"* ]] || fail "failed switch: expected 'put back as it was', got: $res"
   unchanged "add with a failing switch"
-  echo "highwind-pkg: add (in order), duplicate, unknown attribute, remove, remove absent, undo on a failed switch, missing, untracked and unread lists, no closure"
+  echo 0 > "$pk/switch.rc"
+
+  # The opinionated tool set: ripgrep is installed by its group general, yazi is excluded.
+  op='{"ripgrep": "general"}'
+  answer "$reads" '{"ripgrep": "ok", "yazi": "ok", "hello": "ok"}' "$op" '["yazi"]'
+  rm -f "$pk/switch-args"
+  ! res=$(hp add ripgrep) || fail "add of a package the opinionated set installs succeeded: $res"
+  [[ "$res" == *"already installed by the opinionated tool set (group general)"* ]] \
+    || fail "add provided: expected 'already installed by the opinionated tool set (group general)', got: $res"
+  unchanged "add provided"
+  ! res=$(hp add yazi) || fail "add of a package the closure excludes from the set succeeded: $res"
+  [[ "$res" == *"highwind.opinionated.packages.exclude"* ]] || fail "add excluded: expected a pointer to the exclude option, got: $res"
+  unchanged "add excluded"
+  [ ! -e "$pk/switch-args" ] || fail "a refused add ran highwind-switch"
+  ! res=$(hp remove ripgrep) || fail "remove of a package only the opinionated set installs succeeded: $res"
+  [[ "$res" == *'highwind.opinionated.packages.exclude = [ "ripgrep" ];'* ]] \
+    || fail "remove provided: expected the exclude line for ripgrep, got: $res"
+  unchanged "remove provided"
+  # In the closure's list and in the set: the line goes, and the note says it stays installed.
+  printf 'ripgrep\n' >> "$c/packages/common.txt"
+  res=$(hp remove ripgrep) || fail "remove of a listed package the set also installs: $res"
+  [[ "$res" == *"also in the opinionated group general, so it stays installed"* ]] || fail "remove doubled: no note, got: $res"
+  unchanged "remove doubled"
+  echo "highwind-pkg: add (in order), duplicate, unknown attribute, remove, remove absent, undo on a failed switch, missing, untracked and unread lists, no closure; the opinionated set's packages refused on add, pointed at the exclude option on remove"
 ''
