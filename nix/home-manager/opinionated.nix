@@ -8,8 +8,8 @@
 #     highwind.skills.vault.enable = false;   # any one entry can be switched off
 #   }
 #
-# It only sets highwind.skills entries (nix/home-manager/skills.nix), so it links skills and
-# plugins of skills, nothing else. The sources are flake inputs of highwind, none of them a
+# It only sets highwind.skills entries (nix/home-manager/skills.nix): it links folders. A linked
+# plugin loads whole, hooks and MCP servers included; none of these five ships any. The sources are flake inputs of highwind, none of them a
 # flake (see flake.nix). A closure that wants a source to move without a highwind bump pins it
 # itself and makes highwind follow:
 #   inputs.claude-materia = { url = "github:TuckerMoses/claude-materia"; flake = false; };

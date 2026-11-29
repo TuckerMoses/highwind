@@ -47,9 +47,9 @@ in
     description = ''
       Agent skills to link under each harness's skills directory (today `~/.claude/skills`), by
       name. A source is a folder holding `SKILL.md` (one skill) or `.claude-plugin/plugin.json` (a
-      plugin of skills; Claude Code loads it as `<name>@skills-dir`). Only the skills of a linked
-      plugin are relied on here; whether its hooks, agents, commands and MCP servers also load is
-      not established, so do not link a plugin for them.
+      plugin; Claude Code loads it as `<name>@skills-dir`). A linked plugin loads whole: its skills,
+      commands, agents, hooks (a SessionStart hook ran) and MCP servers (a stdio server connected)
+      all took effect on Claude Code 2.1.332, so a plugin brings its hooks and servers with it.
 
       The base fills in skills for the tools it installs (herdr, tuicr) and for its own project
       skills (add-machine-closure, install-nixos), all enabled; set `enable = false` on one to
