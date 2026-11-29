@@ -10,6 +10,7 @@ Usage: highwind-pkg add <attr>... [--list NAME] [--no-switch]
        highwind-pkg remove <attr>... [--list NAME] [--no-switch]
        highwind-pkg list [--list NAME]
        highwind-pkg search <term>...
+       highwind-pkg try <attr>... [-- COMMAND...]
 
 Edits <closure>/packages/NAME.txt (NAME default: common), one nixpkgs attribute path per line,
 then runs highwind-switch. If the switch fails, the list is put back as it was. Nothing is
@@ -23,6 +24,8 @@ committed: it ends by printing the git commit line to run.
             For one the opinionated tool set installs, it prints the exclude line instead.
   list      Prints the attributes in the list.
   search    nix search in the nixpkgs the closure pins.
+  try       A shell with those packages, from the nixpkgs the closure pins (checked as for
+            add), or COMMAND run with them. Nothing is installed, no list changes, no switch.
 
   --flake DIR    The closure's checkout. Default: $HIGHWIND_FLAKE, else the path in
                  $XDG_CONFIG_HOME/highwind/flake (the highwind.flake option writes it).
@@ -40,7 +43,7 @@ die() {
 # ── Arguments ────────────────────────────────────────────────────────────────
 cmd=${1:-}
 case $cmd in
-  add | remove | list | search) shift ;;
+  add | remove | list | search | try) shift ;;
   -h | --help | help) usage; exit 0 ;;
   '') usage >&2; exit 1 ;;
   *) usage >&2; die "unknown command: $cmd" ;;
@@ -50,8 +53,10 @@ config=""
 name=common
 switch=1
 args=()
+cmdline=()
 while (($#)); do
   case $1 in
+    --) [[ $cmd == try ]] || { usage >&2; die "-- goes with try"; }; shift; cmdline=("$@"); break ;;
     --flake) flake=${2:?--flake needs a directory}; shift 2 ;;
     --config) config=${2:?--config needs a name}; shift 2 ;;
     --list) name=${2:?--list needs a name}; shift 2 ;;
@@ -62,11 +67,11 @@ while (($#)); do
   esac
 done
 case $cmd in
-  add | remove | search) ((${#args[@]})) || die "$cmd needs at least one argument" ;;
+  add | remove | search | try) ((${#args[@]})) || die "$cmd needs at least one argument" ;;
   list) ((${#args[@]} == 0)) || die "list takes no arguments" ;;
 esac
 [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "--list wants a plain name like common, not '$name'"
-if [[ $cmd == add || $cmd == remove ]]; then
+if [[ $cmd == add || $cmd == remove || $cmd == try ]]; then
   attr_re="^[A-Za-z_][A-Za-z0-9_'-]*(\.[A-Za-z_][A-Za-z0-9_'-]*)*$"
   for a in "${args[@]}"; do
     [[ $a =~ $attr_re ]] || die "'$a' is not a nixpkgs attribute path (like ripgrep or python312Packages.grip)"
@@ -111,6 +116,36 @@ if [[ $cmd == search ]]; then
         | "\($a)  \(.value.version)  \(if ($d | length) > 70 then $d[:69] + "…" else $d end)"' \
     || die "nix search failed: $(tail -5 "$err")"
   exit 0
+fi
+
+# ── Try ──────────────────────────────────────────────────────────────────────
+# Each attribute as add checks it, then nix shell on the configuration's own pkgs: the same
+# packages a switch would build, and nothing installed or written.
+if [[ $cmd == try ]]; then
+  want=$(printf '"%s" ' "${args[@]}")
+  err=$(mktemp)
+  trap 'rm -f "$err"' EXIT
+  info=$(nix "${nixFlags[@]}" eval --json "$hc" --apply "hc: let p = hc.pkgs; l = p.lib; in
+    l.genAttrs [ $want ] (a: let path = l.splitString \".\" a; in
+      if !l.hasAttrByPath path p then \"missing\"
+      else let d = l.getAttrFromPath path p; in
+        if !l.isDerivation d then \"set\"
+        else if l.meta.availableOn p.stdenv.hostPlatform d then \"ok\" else \"unavailable\")" 2> "$err") \
+    || die "could not evaluate homeConfigurations.\"$config\" in $flake: $(tail -5 "$err")"
+  inst=()
+  for a in "${args[@]}"; do
+    case $(jq -r --arg a "$a" '.[$a]' <<< "$info") in
+      ok) inst+=("$hc.pkgs.$a") ;;
+      unavailable) die "$a is not available on this system" ;;
+      set) die "$a is a set of packages, not a package; name one inside it" ;;
+      *) die "nixpkgs (as pinned by $flake) has no attribute $a; try: highwind-pkg search $a" ;;
+    esac
+  done
+  ((${#cmdline[@]})) || {
+    echo "highwind-pkg: a shell with ${args[*]} from $flake's pinned nixpkgs; nothing is installed (exit to leave)" >&2
+    cmdline=("${SHELL:-bash}")
+  }
+  exec nix "${nixFlags[@]}" shell "${inst[@]}" --command "${cmdline[@]}"
 fi
 
 # ── List file ────────────────────────────────────────────────────────────────

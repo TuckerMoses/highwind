@@ -459,3 +459,23 @@ jobs:
           now=$(readlink ~/.local/state/home-manager/gcroots/current-home)
           [[ "$now" == "$a" ]] || { echo "::error::after the rollback the generation is $now, not A ($a)"; exit 1; }
           echo "rolled back to $a"
+
+      # highwind-switch --sandbox on the same configuration: built for a throwaway HOME, activated
+      # there with a herdr server of its own, a command run inside; the real home's generation,
+      # profile and files must not move, and nothing is left in /tmp.
+      - name: highwind-switch --sandbox
+        if: ${{ !cancelled() && steps.activate.outcome == 'success' }}
+        run: |
+          real() { readlink ~/.local/state/home-manager/gcroots/current-home; readlink ~/.local/state/nix/profiles/home-manager; readlink -f ~/.zshrc; stat -f %m ~/.zshrc; }
+          before=$(real)
+          # shellcheck disable=SC2016 # the command's $HOME and $(...) expand inside the sandbox
+          out=$(~/.nix-profile/bin/highwind-switch --sandbox --herdr --no-attach --flake "$PWD" --config "$CONFIG" -- \
+            sh -c 'echo "home=$HOME"; echo "zsh=$(command -v zsh)"; herdr workspace list > /dev/null && echo herdr-ok; herdr status server | sed -n "s/^ *socket: /socket=/p"')
+          echo "$out"
+          sb=$(sed -n 's/^home=//p' <<<"$out")
+          [[ $sb == /private/tmp/dfs.* || $sb == /tmp/dfs.* ]] || { echo "::error::the command did not run in a throwaway HOME ($sb)"; exit 1; }
+          grep -qx "zsh=$sb/.nix-profile/bin/zsh" <<<"$out" || { echo "::error::zsh in the sandbox is not its own profile's"; exit 1; }
+          grep -qx herdr-ok <<<"$out" || { echo "::error::the sandbox's herdr server did not answer"; exit 1; }
+          grep -q "^socket=$sb/" <<<"$out" || { echo "::error::the sandbox's herdr socket is not inside it"; exit 1; }
+          [[ "$(real)" == "$before" ]] || { echo "::error::--sandbox changed the real home: $before -> $(real)"; exit 1; }
+          [[ ! -e $sb ]] || { echo "::error::$sb is left behind"; exit 1; }

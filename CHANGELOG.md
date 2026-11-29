@@ -6,6 +6,12 @@ All notable changes to highwind.
 
 Queued work lives in `docs/proposals/`.
 
+### Added (testing any closure can use)
+- `highwind-switch --sandbox [--herdr [--no-attach]] [--keep] [--base DIR] [-- COMMAND]`: the closure's own user configuration, built with only `home.homeDirectory` changed to a throwaway home under `/tmp`, activated there (launchd agents, macOS defaults and systemd user services left out), its shell or COMMAND run there; refuses the real home, checks the real home's Nix profiles did not move, removes the home on exit. It is the sandbox program's new closure mode (`sandbox --closure FLAKE --config USER@HOST`), which also gains `--herdr`
+- `highwind-pkg try <attr>... [-- COMMAND]`: a `nix shell` with packages from the closure's pinned set, checked as for `add`; nothing installed
+- `host-vm` on every NixOS host: builds the host's own system as a VM, boots it headless, runs `host-check` inside, reports and cleans up; no root, nothing activated. Relaxed in the VM only: the tailnet, UEFI boot (new option `hostCheck.requireUefiBoot`) and firmware order, and the watchdog where QEMU has no card (x86-64 gets an i6300esb)
+- Check `closure-testing` for all three (fake nix, fake activation, fake VM); the macOS CI job runs `highwind-switch --sandbox --herdr` on its own configuration and checks the real home did not move
+
 ### Added (opinionated tool set)
 - `homeManagerModules.opinionated` gains a tool set: lists in `nix/home-manager/opinionated/` (`general`, on by default, and `hardware`, off), seeded from the owner's machine lists, each with `highwind.opinionated.packages.<group>.enable`; `highwind.opinionated.packages.exclude` drops single tools (a name in no enabled group is an error); `highwind.opinionated.skills.enable` (on) lets a machine take the tools without the skills; read-only `highwind.opinionated.packages.provided`
 - The set's packages are low priority, so a shared file (GCC's licence man pages, on Linux with `hardware`) no longer breaks the build; a closure list naming a tool of the set gets a warning

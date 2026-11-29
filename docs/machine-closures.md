@@ -281,6 +281,35 @@ nix run github:TuckerMoses/highwind#highwind-switch -- --flake ~/machinery
 
 Commit before switching: a flake sees only files git tracks.
 
+### Trying a change first
+
+Three tools, each working for any closure and naming no machine, let a change be tried before
+it reaches a machine:
+
+```bash
+highwind-switch --sandbox                 # this user's real configuration, in a throwaway home
+highwind-switch --sandbox --herdr         # ... with a herdr server of its own, attached
+highwind-switch --sandbox --base ~/highwind -- zsh -ic 'v --version'   # an unmerged base change
+highwind-pkg try yazi unstable.uv         # a shell with packages from the pinned set
+host-vm                                   # on a NixOS host: its own system, booted as a VM
+```
+
+- **`highwind-switch --sandbox`** builds the closure's `"<user>@<host>"` with only
+  `home.homeDirectory` changed to a new directory under `/tmp`, activates it there and opens its
+  shell there (or runs the command after `--`). Left out, because they would reach the real
+  session: launchd agents and macOS `defaults` (written through cfprefsd to the real user's
+  preferences whatever `HOME` says) and the starting of systemd user services. It refuses to run
+  against the real home, checks after the activation that the real home's Nix profiles did not
+  move, and removes the directory on exit (`--keep` leaves it). Paths the closure derives from
+  `home.homeDirectory` follow the throwaway home (`highwind.flake` among them). `--herdr` starts
+  a herdr server whose socket must be inside that home, with the plugins the activation linked.
+  It isolates files and sockets; it is not a security boundary.
+- **`highwind-pkg try <attr>...`** checks each name as `add` does, then opens `nix shell` on
+  the configuration's own `pkgs` (`-- COMMAND` runs one command instead). Nothing is installed,
+  no list changes, nothing switches.
+- **`host-vm`** is on every host made with `lib.mkHost` (`nixos/README.md`, "Trying a change in
+  a VM").
+
 ### Taking a change from the base
 
 A closure pins a commit of highwind. A change merged to highwind reaches a machine when the

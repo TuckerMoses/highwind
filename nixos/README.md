@@ -100,6 +100,7 @@ Edit the checkout on the machine (`lifeline.flakeDir`, for example `~/machinery`
 | `trial-boot` | Changes that need a reboot (kernel, drivers, boot settings). `safe-switch` refuses and tells you when | Reboots back into the old system after 10 minutes |
 | `safe-confirm` | Keeping either kind of change. Run it from a **new** SSH session: that login is the proof you can still get in. A Tailscale SSH login proves only the Tailscale path; when the change touched sshd or the firewall, confirm from `ssh -p 2222 myhost` | |
 | `host-check` | Checking the machine is healthy and reachable. Run it after every change | |
+| `host-vm` | Trying a change before `safe-switch`: this host's own system, booted as a VM, with `host-check` run inside. Changes nothing on the running system | |
 
 Rules while away from the machine:
 
@@ -113,6 +114,32 @@ Rules while away from the machine:
 What these do not cover: a trial system that hangs before systemd starts (kernel or initrd) and does not
 panic, or any hang that does not panic while the hardware watchdog is off. The watchdog cannot reset that;
 cut the power (a smart plug, for example; the machine then boots the old system).
+
+### Trying a change in a VM
+
+`host-vm` builds `<lifeline.flakeDir>#nixosConfigurations.<this host>` as a VM (NixOS's build-vm:
+the kernel booted directly, the host's store shared read-only, a fresh disk), boots it headless
+under QEMU, runs `host-check` inside, prints the report and exits with its code (2: the VM gave no
+answer within `--timeout`, default 20 minutes; the console's end is shown). It activates nothing
+and needs no root: the build goes to the store, QEMU runs as the caller (with KVM when `/dev/kvm`
+is usable, as it is for every user on a NixOS host by default), and the disk image and console log
+live in one temporary directory that is removed (`--keep` leaves it). `--base DIR` tries an
+unmerged highwind change, `--flake` and `--host` another checkout or host.
+
+A VM cannot do everything the machine does, so the guest (`modules/host-vm-guest.nix`, all under
+`virtualisation.vmVariant`) relaxes host-check only there:
+
+- **the tailnet** (`requireTailnet`): the VM must never join as the machine, and with a fresh disk
+  Tailscale stays at NeedsLogin;
+- **UEFI boot and the boot checks under it** (`requireUefiBoot`, `requireFirmwareOrder`): no
+  firmware, no systemd-boot, no trial state;
+- **the hardware watchdog** (`requireWatchdog`) only where QEMU has no watchdog card for the
+  architecture: an x86-64 guest gets an emulated i6300esb, and the check stays strict.
+
+Everything else, sshd on both ports, the firewall, sudo, NetworkManager, the default route, the
+watchdog timers, sleep, runs as on the machine. "No config checkout" is a warning in a VM, as
+anywhere without one. What it does not show: the real disk and firmware, the GPU, the network the
+machine sits on, anything a reboot of real hardware does (`trial-boot` covers that).
 
 ## Installing a host
 

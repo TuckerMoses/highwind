@@ -32,6 +32,7 @@ in
   };
   home-closure = import ./home-closure.nix { inherit pkgs self system; };
   flake-bump = import ./flake-bump.nix { inherit pkgs self; };
+  closure-testing = import ./closure-testing.nix { inherit pkgs self; };
   opinionated = import ./opinionated.nix { inherit pkgs self system; };
 }
 # Left out on Darwin: lifeline-guard evaluates a NixOS host's lockout guard, and machine-closure
