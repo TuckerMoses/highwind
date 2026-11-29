@@ -2,7 +2,7 @@
 # (search_mode = "daemon-fuzzy") and lets atuin start that daemon itself when a search needs it
 # ([daemon] enabled and autostart; atuin 18.24 manages its own lifetime, so no launchd or systemd
 # service). In a throwaway home: a recorded command is found through the autostarted daemon, which
-# listens on its socket under TMPDIR, and is stopped again. Sync stays off as before. What only a
+# listens on its socket under TMPDIR, and stops with `atuin daemon stop`. Sync stays off as before. What only a
 # real machine can show (the daemon across many herdr panes and restarts) is in the pull request.
 { pkgs }:
 let
@@ -23,14 +23,18 @@ pkgs.runCommand "check-atuin-daemon" { } ''
 
   # What `atuin init` gives every shell.
   export ATUIN_SESSION=$(${atuin} uuid)
-  stop() { p=$HOME/.atuin/data/atuin-daemon.pid; [ -s $p ] && kill "$(cat $p)" 2>/dev/null || true; }
+  # The pidfile's first line is the pid (more lines follow); `atuin daemon stop` reads it itself.
+  stop() { ${atuin} daemon stop >/dev/null 2>&1 || true; }
   trap stop EXIT
   id=$(${atuin} history start -- "echo hello-daemon-world") || fail "atuin history start failed: $id"
   ${atuin} history end --exit 0 "$id" >/dev/null 2>&1 || fail "atuin history end failed"
   found=$(${pkgs.coreutils}/bin/timeout 60 ${atuin} search --search-mode daemon-fuzzy hellodmn 2>&1) || fail "the daemon search failed: $found"
   grep -q 'echo hello-daemon-world' <<<"$found" || fail "the daemon did not find the recorded command: $found"
   [ -S $TMPDIR/atuin-$(id -u)/atuin.sock ] || fail "no daemon socket at \$TMPDIR/atuin-<uid>/atuin.sock"
-  stop
+  ${atuin} daemon stop >/dev/null 2>&1 || fail "atuin daemon stop failed"
+  pid=$(head -1 $HOME/.atuin/data/atuin-daemon.pid 2>/dev/null || true)
+  for _ in $(seq 1 50); do [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
+  ! { [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; } || fail "the daemon (pid $pid) still runs after atuin daemon stop"
   echo "atuin-daemon: daemon-fuzzy through an autostarted daemon found the recorded command; sync still off"
   touch $out
 ''
