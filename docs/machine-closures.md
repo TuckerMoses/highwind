@@ -268,6 +268,17 @@ That bump is the only thing that moves a kernel, Tailscale or any tool version, 
 together when highwind's own lock moved. On a remote host treat it like any system change:
 `safe-switch`, then confirm from a new login.
 
+highwind's own lock moves once a week, by a pull request: the workflow
+`.github/workflows/flake-bump.yml` runs `nix flake update`, runs every check on the result, and keeps
+one rolling pull request titled "flake.lock: weekly update" whose description lists each input and
+each package version that moved, and says whether a NixOS host needs a reboot. Nothing reaches a
+machine until the owner merges it and a closure bumps its pin. After merging:
+
+1. In the closure: `nix flake update highwind` (or the closure's own bump script), commit the lock.
+2. `highwind-switch` for each user.
+3. On a NixOS host: `trial-boot` when the description says the kernel or the NVIDIA driver moved,
+   else `safe-switch`; then `safe-confirm` from a new login.
+
 To try a base change before it is published, build the closure against a local checkout of the
 base: `highwind-switch --base ~/highwind` (for a system:
 `nix build --override-input highwind ~/highwind <closure>#nixosConfigurations.<host>.config.system.build.toplevel`).

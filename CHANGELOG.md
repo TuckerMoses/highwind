@@ -6,6 +6,13 @@ All notable changes to highwind.
 
 Queued work lives in `docs/proposals/`.
 
+### Added (weekly bump)
+- `.github/workflows/flake-bump.yml`: weekly and on dispatch, `nix flake update` with no model involved; when the lock moved it runs every job of `nix.yml` on it in the same run, diffs the closures of `desktop-x86_64` and `test@vm` before and after, and keeps one rolling pull request from `bot/flake-update` (opened, or updated in place; marked `(CHECKS FAILING)` with the failed jobs named when a check fails)
+- `nix.yml` can be called as a reusable workflow (`workflow_call`, inputs `ref` and `lock-artifact`)
+- Fixture host `desktop-x86_64`: the x86-64 guest with the desktop on, so the diff shows the browsers
+- Check `flake-bump`: every workflow passes actionlint and shellcheck, the bump calls `nix.yml` on its lock and opens the pull request even when a check failed, the desktop fixture has both browsers, and the description script lists moved inputs, the reboot decision, version-only diff lines and failed jobs, cut to fit
+- `CLAUDE.md`: the rule against `nix flake update` names this workflow as its one exception
+
 ### Added (skills)
 - Home Manager option `highwind.skills.<name> = { source; enable; }`: links skill folders and plugin folders into `~/.claude/skills`, refuses a source with neither `SKILL.md` nor `.claude-plugin/plugin.json`; the base links the `herdr` and `tuicr` skills (new inputs `herdr-skills` and `tuicr-skills`, at the tags of the shipped releases) and its own `add-machine-closure` and `install-nixos`, each with its own switch
 - `homeManagerModules.opinionated`: a separate opt-in module (`highwind.opinionated.enable`) that also links `claude-materia`, `vault`, `skill-creator`, `frontend-design` and `mattpocock-skills`, from new `flake = false` inputs a closure can follow with `inputs.highwind.inputs.<name>.follows`

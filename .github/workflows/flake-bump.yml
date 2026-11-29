@@ -1,0 +1,244 @@
+name: Weekly flake update
+
+# ── What runs here ───────────────────────────────────────────────────────────
+# Once a week (and on demand), with no model involved: `nix flake update` on the base branch.
+# If flake.lock moved, every job of nix.yml runs on the new lock in this same run (a pull
+# request opened with this workflow's token triggers no pull_request run), the x86-64 fixtures
+# are built before and after for a version diff, and then ONE rolling pull request from the bot
+# branch is opened, or the open one is updated: never a second. A failing check still updates
+# the pull request, marked as failing and naming the failed job. No change in the lock: nothing
+# happens. Merging stays the owner's (CLAUDE.md, "NixOS hosts", and docs/machine-closures.md,
+# "Taking a change from the base").
+#
+# Repository setting this needs: Settings → Actions → General → "Allow GitHub Actions to create
+# and approve pull requests". No secrets.
+
+on:
+  schedule:
+    # Mondays 04:17 UTC, before the weekly tidy task.
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Branch to update and to open the pull request against.
+        type: string
+        default: master
+
+permissions:
+  contents: read
+
+# One bump at a time; a new one waits rather than cancelling one that is half-way through.
+concurrency:
+  group: flake-bump-${{ inputs.base || 'master' }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  BASE: ${{ inputs.base || 'master' }}
+
+jobs:
+  update:
+    name: nix flake update
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      changed: ${{ steps.update.outputs.changed }}
+      sha: ${{ steps.update.outputs.sha }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.BASE }}
+          persist-credentials: false
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          install_url: https://releases.nixos.org/nix/nix-2.34.9/install
+          install_sha256: a03ce2e9eaf4ea1560260b9a93e311dbaf589d28fb5c9318f8d9e768ee6339d8
+          enable_kvm: false
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = false
+
+      - name: nix flake update
+        id: update
+        run: |
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          mkdir -p "$RUNNER_TEMP/lock"
+          cp flake.lock "$RUNNER_TEMP/lock/old.lock"
+          nix flake update
+          cp flake.lock "$RUNNER_TEMP/lock/new.lock"
+          if git diff --quiet -- flake.lock; then
+            echo "flake.lock did not move; nothing to do."
+            echo "### flake.lock did not move; nothing to do" >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git diff --stat -- flake.lock
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Keep both locks for the other jobs
+        if: steps.update.outputs.changed == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flake-lock
+          path: ${{ runner.temp }}/lock/
+          retention-days: 30
+
+  checks:
+    name: checks
+    needs: update
+    if: needs.update.outputs.changed == 'true'
+    uses: ./.github/workflows/nix.yml
+    with:
+      ref: ${{ needs.update.outputs.sha }}
+      lock-artifact: flake-lock
+
+  diff:
+    name: closure diff
+    needs: update
+    if: needs.update.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      # Before and after together can need about 20 GiB of store (a nixpkgs move changes nearly
+      # every path); the runner image's own SDKs are removed to make the room.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.update.outputs.sha }}
+          persist-credentials: false
+
+      - name: Fetch both locks
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: flake-lock
+          path: ${{ runner.temp }}/lock
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        with:
+          install_url: https://releases.nixos.org/nix/nix-2.34.9/install
+          install_sha256: a03ce2e9eaf4ea1560260b9a93e311dbaf589d28fb5c9318f8d9e768ee6339d8
+          enable_kvm: false
+          extra_nix_config: |
+            experimental-features = nix-command flakes
+            accept-flake-config = false
+
+      - name: Build the fixtures before and after, and diff
+        run: |
+          bash .github/scripts/flake-bump-diff.sh "$RUNNER_TEMP/lock/old.lock" "$RUNNER_TEMP/lock/new.lock" "$RUNNER_TEMP/diffs"
+          df -h /
+
+      - name: Keep the diffs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: closure-diffs
+          path: ${{ runner.temp }}/diffs/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  pull-request:
+    name: open or update the pull request
+    needs: [update, checks, diff]
+    # Also when checks or the diff failed: a broken update is information.
+    if: ${{ !cancelled() && needs.update.outputs.changed == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      statuses: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      CHECKS: ${{ needs.checks.result }}
+      DIFF: ${{ needs.diff.result }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.update.outputs.sha }}
+
+      - name: Fetch both locks
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: flake-lock
+          path: ${{ runner.temp }}/lock
+
+      - name: Fetch the diffs
+        if: needs.diff.result == 'success'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: closure-diffs
+          path: ${{ runner.temp }}/diffs
+
+      # The failed jobs of this run, by name, from the API ("checks / vm (x86_64-linux)").
+      - name: Which jobs failed
+        id: result
+        run: |
+          failed=$(gh api --paginate "repos/$REPO/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs" \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out" or .conclusion == "cancelled") | .name')
+          if [[ $CHECKS == success && -z $failed ]]; then
+            result=pass
+          else
+            result=${failed:-"checks ($CHECKS)"}
+          fi
+          [[ $DIFF == success ]] || mkdir -p "$RUNNER_TEMP/diffs"
+          {
+            echo "result<<EOF"; echo "$result"; echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          printf 'result:\n%s\n' "$result"
+
+      - name: Commit the lock to the bot branch and open or update the pull request
+        env:
+          RESULT: ${{ steps.result.outputs.result }}
+        run: |
+          bot=bot/flake-update
+          [[ $BASE == master ]] || bot=bot/flake-update-$BASE
+          cp "$RUNNER_TEMP/lock/new.lock" flake.lock
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "flake.lock: weekly update" -m "Made by .github/workflows/flake-bump.yml ($RUN_URL)." -- flake.lock
+          # Rebuilt from the base each week, so it never carries last week's commit.
+          git push --force origin "HEAD:refs/heads/$bot"
+          sha=$(git rev-parse HEAD)
+
+          bash .github/scripts/flake-bump-report.sh "$RUNNER_TEMP/lock/old.lock" "$RUNNER_TEMP/lock/new.lock" \
+            "$RUNNER_TEMP/diffs" "$RESULT" "$RUN_URL" > "$RUNNER_TEMP/body.md"
+          if [[ $RESULT == pass ]]; then
+            title="flake.lock: weekly update"
+            state=success desc="nix.yml passed on this lock"
+          else
+            title="flake.lock: weekly update (CHECKS FAILING)"
+            state=failure desc="failed: $(paste -sd, - <<< "$RESULT" | cut -c1-120)"
+          fi
+
+          # The one open pull request from the bot branch, if there is one.
+          number=$(gh pr list -R "$REPO" --head "$bot" --base "$BASE" --state open --json number --jq '.[0].number // empty')
+          if [[ -n $number ]]; then
+            gh pr edit "$number" -R "$REPO" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+            echo "updated #$number"
+          else
+            gh pr create -R "$REPO" --head "$bot" --base "$BASE" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          fi
+          # The checks ran in this workflow, not on the pull request: their result goes on the
+          # commit as a status, so the pull request shows it.
+          gh api "repos/$REPO/statuses/$sha" -f state="$state" -f context="flake-bump / nix.yml" \
+            -f description="$desc" -f target_url="$RUN_URL" > /dev/null
+          {
+            echo "### $title"; echo; cat "$RUNNER_TEMP/body.md"
+          } >> "$GITHUB_STEP_SUMMARY"
