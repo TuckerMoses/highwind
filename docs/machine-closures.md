@@ -303,7 +303,10 @@ host-vm                                   # on a NixOS host: its own system, boo
   move, and removes the directory on exit (`--keep` leaves it). Paths the closure derives from
   `home.homeDirectory` follow the throwaway home (`highwind.flake` among them). `--herdr` starts
   a herdr server whose socket must be inside that home, with the plugins the activation linked.
-  It isolates files and sockets; it is not a security boundary.
+  It isolates files and sockets; it is not a security boundary. The sandbox program comes from the
+  highwind the closure pins (`nix run --inputs-from <closure> highwind#sandbox`; the closure's input
+  must be called `highwind`), or from `--base`, and is fetched the first time it is used, so
+  `highwind-switch` itself stays small.
 - **`highwind-pkg try <attr>...`** checks each name as `add` does, then opens `nix shell` on
   the configuration's own `pkgs` (`-- COMMAND` runs one command instead). Nothing is installed,
   no list changes, nothing switches.
