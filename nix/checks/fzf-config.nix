@@ -30,7 +30,7 @@ pkgs.runCommand "check-fzf-config" { } ''
 
   # The finder itself: a hidden file is found, nothing under .git is.
   d=$TMPDIR/tree; mkdir -p $d/.git/objects $d/sub; touch $d/.hidden $d/sub/file $d/.git/objects/blob
-  found=$(cd $d && PATH=${full} ${zsh} -f -c "source ${fzfZsh}; eval \$FZF_DEFAULT_COMMAND | fzf --filter ''")
+  found=$(cd $d && PATH=${full} ${zsh} -f -c "source ${fzfZsh}; eval \$FZF_DEFAULT_COMMAND | fzf --filter \"\"")
   grep -qx .hidden <<<"$found" || fail "the finder misses a hidden file: $found"
   grep -qx sub/file <<<"$found" || fail "the finder misses sub/file: $found"
   ! grep -q '^.git/' <<<"$found" || fail "the finder lists .git: $found"
