@@ -17,6 +17,9 @@ on:
   schedule:
     # Mondays 04:17 UTC, before the weekly tidy task.
     - cron: "17 4 * * 1"
+  # TEMPORARY, for the test run before merge: reverted before review.
+  push:
+    branches: [feat/weekly-bump]
   workflow_dispatch:
     inputs:
       base:
@@ -29,7 +32,7 @@ permissions:
 
 # One bump at a time; a new one waits rather than cancelling one that is half-way through.
 concurrency:
-  group: flake-bump-${{ inputs.base || 'master' }}
+  group: flake-bump-${{ inputs.base || github.ref_name }}
   cancel-in-progress: false
 
 defaults:
@@ -37,7 +40,7 @@ defaults:
     shell: bash
 
 env:
-  BASE: ${{ inputs.base || 'master' }}
+  BASE: ${{ inputs.base || github.ref_name }}
 
 jobs:
   update:
