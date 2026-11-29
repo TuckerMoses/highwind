@@ -95,15 +95,16 @@ STATUSES = ("you", "working", "idle", "done")
 # Picker order; stale outranks everything because it asks "close it or act on it".
 RANK = {"stale": 0, "you": 1, "working": 2, "idle": 3, "done": 4}
 
-# launchd starts jobs with a bare PATH; find tools explicitly. $PATH is searched after the
-# fixed list, for machines (NixOS) where the tools live in none of these directories.
+# Tools are looked up on $PATH first, then in a fixed list: launchd starts jobs with a bare PATH
+# (/usr/bin:/bin...), which holds none of herdr, claude or jj, so the fixed list is the fallback
+# that still finds them there. $PATH first, so the herdr the caller put first is the one used.
 SEARCH_PATH = ["/opt/homebrew/bin", "/usr/local/bin", os.path.join(HOME, ".local", "bin"), "/usr/bin", "/bin"]
 
 
 def which(name):
     # Only absolute $PATH entries: an empty or relative one would mean the current directory.
     path = [d for d in os.environ.get("PATH", "").split(os.pathsep) if os.path.isabs(d)]
-    for d in SEARCH_PATH + path:
+    for d in path + SEARCH_PATH:
         p = os.path.join(d, name)
         if os.access(p, os.X_OK):
             return p

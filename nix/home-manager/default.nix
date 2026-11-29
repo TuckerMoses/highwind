@@ -100,7 +100,12 @@ let
   herdrPlugins = d.herdr-plugins.plugins;
 
   # ── Package lists ──────────────────────────────────────────────────────────
-  lists = import ../lib/package-lists.nix { inherit lib; } pkgs cfg.packageLists;
+  lists = import ../lib/package-lists.nix { inherit lib; } {
+    inherit pkgs;
+    files = cfg.packageLists;
+    # For unstable. lines where pkgs has no unstable (any route but lib.mkHome).
+    unstable = self.inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
+  };
   herdrPluginLinks = ''
     highwindHerdrPlugins() {
       local list id want kind got

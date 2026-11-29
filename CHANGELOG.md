@@ -6,6 +6,19 @@ All notable changes to highwind.
 
 Queued work lives in `docs/proposals/`.
 
+### Added (opinionated tool set)
+- `homeManagerModules.opinionated` gains a tool set: lists in `nix/home-manager/opinionated/` (`general`, on by default, and `hardware`, off), seeded from the owner's machine lists, each with `highwind.opinionated.packages.<group>.enable`; `highwind.opinionated.packages.exclude` drops single tools (a name in no enabled group is an error); `highwind.opinionated.skills.enable` (on) lets a machine take the tools without the skills; read-only `highwind.opinionated.packages.provided`
+- The set's packages are low priority, so a shared file (GCC's licence man pages, on Linux with `hardware`) no longer breaks the build; a closure list naming a tool of the set gets a warning
+- `highwind-pkg`: `add` refuses a tool the set installs or excludes; `remove` of a tool only the set installs prints the exclude line
+- `nix/lib/package-lists.nix` takes `{ pkgs; files; exclude; unstable; }` and also returns the attributes it read; `unstable.` lines fall back to highwind's own nixpkgs-unstable where `pkgs` has none, so a list (the set's or a closure's) also reads on routes other than `lib.mkHome`, such as the NixOS option `highwind.users`
+- Check `opinionated`: a user with the whole set on is built on every system, its switches, exclusion and typo guard, tools without skills, the doubled-line warning, and no program of the set shadowed by a different one of the base; `scripts` covers the new `highwind-pkg` answers
+
+### Fixed
+- `herdr-summarize` looks tools up on `$PATH` first and its fixed list (`/opt/homebrew/bin` and the rest, the fallback for launchd's bare `PATH`) after it: before, a Homebrew herdr outranked the one first on `PATH`. The packaged `herdr-summarize`, `herdr-recent` and `herdr-login-warning` append the build's own herdr to `PATH`, so a bare `PATH` finds that one before the fixed list. This made the `scripts` check fail on a Mac with Homebrew's herdr installed (Nix builds there are not sandboxed); its `herdr-recent` test now fails with "not isolated" if the herdr that ran was not its fake, and a new test covers the lookup order
+
+### Removed
+- `result-1`, a Nix build-result link committed by accident; `.gitignore` covers `result-*`
+
 ### Added (weekly bump)
 - `.github/workflows/flake-bump.yml`: weekly and on dispatch, `nix flake update` with no model involved; when the lock moved it runs every job of `nix.yml` on it in the same run, diffs the closures of `desktop-x86_64` and `test@vm` before and after, and keeps one rolling pull request from `bot/flake-update` (opened, or updated in place; marked `(CHECKS FAILING)` with the failed jobs named when a check fails)
 - `nix.yml` can be called as a reusable workflow (`workflow_call`, inputs `ref` and `lock-artifact`)

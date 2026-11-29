@@ -1,0 +1,9 @@
+# The opinionated tool set, group "hardware": embedded and hardware work. Off by default; a
+# machine that does this work turns on highwind.opinionated.packages.hardware.enable.
+gcc-arm-embedded   # arm-none-eabi-gcc and gdb
+iverilog
+openocd
+stlink             # Linux only in nixpkgs; skipped on the Mac
+stm32flash
+surfer
+usbutils           # lsusb

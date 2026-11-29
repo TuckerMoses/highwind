@@ -1,6 +1,8 @@
 # The four herdr scripts, kept together in bin/ (herdr-recent finds herdr-summarize beside
 # itself), with interpreters rewritten to store paths and their helper commands on a wrapped PATH.
 # The PATH is prefixed, not replaced: herdr, claude and jj still come from the user's own PATH.
+# The build's own herdr is appended after it, so a job started with a bare PATH (launchd) finds
+# that herdr before herdr-summarize's fixed fallback list (/opt/homebrew/bin and the rest).
 {
   lib,
   stdenvNoCC,
@@ -17,6 +19,7 @@
   diffutils,
   findutils,
   getent,
+  herdr,
   bootstrap-dir,
   # The repo herdr-plugins reads bootstrap.sh from: a checkout, or bootstrap.sh alone.
   highwindDir ? bootstrap-dir,
@@ -80,7 +83,7 @@ stdenvNoCC.mkDerivation {
 
   postFixup = ''
     for s in herdr-summarize herdr-recent herdr-login-warning; do
-      wrapProgram "$out/bin/$s" --prefix PATH : ${runtimePath}
+      wrapProgram "$out/bin/$s" --prefix PATH : ${runtimePath} --suffix PATH : ${lib.getBin herdr}/bin
     done
     wrapProgram "$out/bin/herdr-plugins" --prefix PATH : ${runtimePath} \
       --set HIGHWIND_DIR ${lib.escapeShellArg "${highwindDir}"}

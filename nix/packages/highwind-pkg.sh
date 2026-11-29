@@ -17,8 +17,10 @@ committed: it ends by printing the git commit line to run.
 
   add       Checks each attribute in the nixpkgs the closure pins (through
             homeConfigurations."USER@HOST".pkgs), refuses one already listed, appends it
-            (in order, if the list is sorted), then switches.
+            (in order, if the list is sorted), then switches. One the opinionated tool set
+            installs here (highwind.opinionated.packages) is refused, as is one it excludes.
   remove    Deletes each attribute's line (an attribute not listed is an error), then switches.
+            For one the opinionated tool set installs, it prints the exclude line instead.
   list      Prints the attributes in the list.
   search    nix search in the nixpkgs the closure pins.
 
@@ -136,6 +138,8 @@ want=""
 if [[ $cmd == add ]]; then want=$(printf '"%s" ' "${args[@]}"); fi
 expr="hc: let p = hc.pkgs; l = p.lib; in {
   lists = map toString (hc.config.highwind.packageLists or [ ]);
+  provided = hc.config.highwind.opinionated.packages.provided or { };
+  excluded = hc.config.highwind.opinionated.packages.exclude or [ ];
   attrs = l.genAttrs [ $want ] (a: let path = l.splitString \".\" a; in
     if !l.hasAttrByPath path p then \"missing\"
     else let d = l.getAttrFromPath path p; in
@@ -151,6 +155,9 @@ jq -e --arg f "/$rel" 'any(.lists[]; endswith($f))' <<< "$info" > /dev/null \
   || die "homeConfigurations.\"$config\" does not read $rel (add it to highwind.packageLists), so changing it would change nothing"
 
 listed() { attrs | grep -qxF -- "$1"; }
+# The opinionated tool group that installs $1 here, if any (highwind.opinionated.packages).
+group() { jq -r --arg a "$1" '.provided[$a] // empty' <<< "$info"; }
+excluded() { jq -e --arg a "$1" '.excluded | index($a) != null' <<< "$info" > /dev/null; }
 cp "$file" "$backup"
 if [[ $cmd == add ]]; then
   for a in "${args[@]}"; do
@@ -162,6 +169,11 @@ if [[ $cmd == add ]]; then
       *) die "nixpkgs (as pinned by $flake) has no attribute $a; try: highwind-pkg search $a" ;;
     esac
     if listed "$a"; then die "$a is already in $rel"; fi
+    g=$(group "$a")
+    [[ -z $g ]] || die "$a is already installed by the opinionated tool set (group $g); nothing to add"
+    if excluded "$a"; then
+      die "$a is in highwind.opinionated.packages.exclude for $config; to have it back, delete it from that list in the closure's file for $config (not a list line)"
+    fi
   done
   # In order if the attributes already are (C collation), else at the end.
   sorted=0
@@ -183,7 +195,13 @@ if [[ $cmd == add ]]; then
   verb=add
 else
   for a in "${args[@]}"; do
-    listed "$a" || die "$a is not in $rel"
+    if ! listed "$a"; then
+      g=$(group "$a")
+      [[ -z $g ]] || die "$a is not in $rel: the opinionated tool set installs it (group $g). To leave it out on this machine, set in the closure's file for $config: highwind.opinionated.packages.exclude = [ \"$a\" ];"
+      die "$a is not in $rel"
+    fi
+    g=$(group "$a")
+    [[ -z $g ]] || echo "highwind-pkg: note: $a is also in the opinionated group $g, so it stays installed" >&2
   done
   for a in "${args[@]}"; do
     LC_ALL=C awk -v a="$a" '{ k = $0; sub(/#.*/, "", k); gsub(/[[:space:]]/, "", k) } k != a' "$file" > "$file.new"

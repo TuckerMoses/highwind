@@ -83,6 +83,7 @@ checkLib.mkCheck "scripts" { path = [ pkgs.diffutils ]; } ''
   # with --filter, so no tty is needed.
   cat > "$t/fake/herdr" <<EOF
   #!${pkgs.runtimeShell}
+  echo "\$1 \$2" >> "$t/fake-calls"
   case "\$1 \$2" in
     "agent list") echo '{"result": {"agents": [{"pane_id": "p-test", "workspace_id": "w1", "agent_session": {"value": "s1"}}]}}' ;;
     "workspace list") echo '{"result": {"workspaces": [{"workspace_id": "w1", "label": "picked"}]}}' ;;
@@ -93,8 +94,40 @@ checkLib.mkCheck "scripts" { path = [ pkgs.diffutils ]; } ''
   chmod +x "$t/fake/herdr"
   res=$(PATH="$t/fake:$PATH" FZF_DEFAULT_OPTS="--filter=picked" "$bin/herdr-recent" < /dev/null 2>&1) \
     || fail "herdr-recent exited non-zero: $res"
+  # The fake must be the herdr that ran, for the listing (herdr-summarize) and the focus
+  # (herdr-recent); another herdr found first would make this test about the machine, not the
+  # scripts (as Homebrew's /opt/homebrew/bin/herdr did on a Mac, where builds run unsandboxed).
+  grep -qx "agent list" "$t/fake-calls" 2>/dev/null \
+    || fail "herdr-recent: not isolated: herdr-summarize listed agents with a herdr other than the fake (fake saw: $(cat "$t/fake-calls" 2>/dev/null))"
   [ "$(cat "$t/focused" 2>/dev/null)" = p-test ] || fail "herdr-recent did not focus the listed agent p-test: $res"
-  echo "herdr-recent: lists agents through herdr-summarize and focuses the picked one"
+  echo "herdr-recent: lists agents through herdr-summarize and focuses the picked one, both through the fake herdr"
+
+  # ── herdr-summarize: which herdr ─────────────────────────────────────────
+  # $PATH first, then the fixed list (SEARCH_PATH, the fallback for launchd's bare PATH); only
+  # absolute $PATH entries. The source script, loaded without running main, with SEARCH_PATH
+  # pointed at a directory standing in for the fixed list.
+  w="$t/which"
+  mkdir -p "$w/onpath" "$w/fixed" "$w/cwd" "$w/empty"
+  for d in onpath fixed cwd; do printf '#!/bin/sh\n' > "$w/$d/herdr"; chmod +x "$w/$d/herdr"; done
+  which_herdr() {  # PATH to use; prints what which("herdr") returns
+    (cd "$w/cwd" && PATH="$1" ${pkgs.python3}/bin/python3 -c '
+  import runpy, sys
+  g = runpy.run_path(sys.argv[1], run_name="which_test")
+  g["SEARCH_PATH"][:] = [sys.argv[2]]
+  print(g["which"]("herdr"))' ${../../herdr/.local/bin/herdr-summarize} "$w/fixed")
+  }
+  got=$(which_herdr "$w/onpath:$w/empty") || fail "herdr-summarize could not be loaded: $got"
+  [ "$got" = "$w/onpath/herdr" ] || fail "herdr-summarize: a herdr on PATH lost to the fixed list (got $got)"
+  got=$(which_herdr "$w/empty")
+  [ "$got" = "$w/fixed/herdr" ] || fail "herdr-summarize: with no herdr on PATH the fixed list was not used (got $got)"
+  got=$(which_herdr ".:$w/empty")
+  [ "$got" = "$w/fixed/herdr" ] || fail "herdr-summarize: a relative PATH entry was searched (got $got)"
+  # The packaged wrappers append the build's own herdr, after the caller's PATH.
+  for s in herdr-summarize herdr-recent; do
+    grep -qF -- ${pkgs.lib.escapeShellArg "${pkgs.lib.getBin pkgs.highwind.herdr}/bin"} "$bin/$s" \
+      || fail "the packaged $s does not fall back to the build's herdr"
+  done
+  echo "herdr-summarize: PATH's herdr wins over the fixed list, the fixed list is the fallback, relative entries are skipped; the packages fall back to the build's herdr"
 
   # ── herdr-plugins ────────────────────────────────────────────────────────
   res=$("$bin/herdr-plugins" help 2>&1) || fail "herdr-plugins help exited non-zero: $res"
@@ -170,8 +203,8 @@ checkLib.mkCheck "scripts" { path = [ pkgs.diffutils ]; } ''
   cp "$c/packages/common.txt" "$pk/original"
   git -C "$c" init -q
   git -C "$c" add flake.nix packages/common.txt
-  answer() {  # <lists JSON array> <attrs JSON object>
-    printf '{"lists": %s, "attrs": %s}\n' "$1" "$2" > "$pk/eval.json"
+  answer() {  # <lists JSON array> <attrs JSON object> [<provided JSON object> <excluded JSON array>]
+    printf '{"lists": %s, "attrs": %s, "provided": %s, "excluded": %s}\n' "$1" "$2" "''${3:-{\}}" "''${4:-[]}" > "$pk/eval.json"
   }
   reads='["${builtins.storeDir}/x-source/packages/common.txt"]'
   echo 0 > "$pk/switch.rc"
@@ -221,5 +254,28 @@ checkLib.mkCheck "scripts" { path = [ pkgs.diffutils ]; } ''
   ! res=$(hp add hello) || fail "add with a failing switch succeeded: $res"
   [[ "$res" == *"put back as it was"* ]] || fail "failed switch: expected 'put back as it was', got: $res"
   unchanged "add with a failing switch"
-  echo "highwind-pkg: add (in order), duplicate, unknown attribute, remove, remove absent, undo on a failed switch, missing, untracked and unread lists, no closure"
+  echo 0 > "$pk/switch.rc"
+
+  # The opinionated tool set: ripgrep is installed by its group general, yazi is excluded.
+  op='{"ripgrep": "general"}'
+  answer "$reads" '{"ripgrep": "ok", "yazi": "ok", "hello": "ok"}' "$op" '["yazi"]'
+  rm -f "$pk/switch-args"
+  ! res=$(hp add ripgrep) || fail "add of a package the opinionated set installs succeeded: $res"
+  [[ "$res" == *"already installed by the opinionated tool set (group general)"* ]] \
+    || fail "add provided: expected 'already installed by the opinionated tool set (group general)', got: $res"
+  unchanged "add provided"
+  ! res=$(hp add yazi) || fail "add of a package the closure excludes from the set succeeded: $res"
+  [[ "$res" == *"highwind.opinionated.packages.exclude"* ]] || fail "add excluded: expected a pointer to the exclude option, got: $res"
+  unchanged "add excluded"
+  [ ! -e "$pk/switch-args" ] || fail "a refused add ran highwind-switch"
+  ! res=$(hp remove ripgrep) || fail "remove of a package only the opinionated set installs succeeded: $res"
+  [[ "$res" == *'highwind.opinionated.packages.exclude = [ "ripgrep" ];'* ]] \
+    || fail "remove provided: expected the exclude line for ripgrep, got: $res"
+  unchanged "remove provided"
+  # In the closure's list and in the set: the line goes, and the note says it stays installed.
+  printf 'ripgrep\n' >> "$c/packages/common.txt"
+  res=$(hp remove ripgrep) || fail "remove of a listed package the set also installs: $res"
+  [[ "$res" == *"also in the opinionated group general, so it stays installed"* ]] || fail "remove doubled: no note, got: $res"
+  unchanged "remove doubled"
+  echo "highwind-pkg: add (in order), duplicate, unknown attribute, remove, remove absent, undo on a failed switch, missing, untracked and unread lists, no closure; the opinionated set's packages refused on add, pointed at the exclude option on remove"
 ''
