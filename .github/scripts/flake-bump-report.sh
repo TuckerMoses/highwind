@@ -34,7 +34,7 @@ else
   done <<< "$result"
 fi
 echo
-echo "Made by \`.github/workflows/flake-bump.yml\`: \`nix flake update\` on \`master\`, no model involved."
+echo "Made by \`.github/workflows/flake-bump.yml\`: \`nix flake update\` on \`${BASE:-master}\`, no model involved."
 echo "This pull request is updated in place each week until it is merged or closed."
 echo
 

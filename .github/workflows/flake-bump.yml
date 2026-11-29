@@ -105,14 +105,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      # Before and after together can need about 20 GiB of store (a nixpkgs move changes nearly
-      # every path); the runner image's own SDKs are removed to make the room.
-      - name: Free disk space
-        run: |
-          df -h /
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
-          df -h /
-
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -137,6 +129,9 @@ jobs:
 
       - name: Build the fixtures before and after, and diff
         run: |
+          # Before and after together take about 15 GiB of store when nixpkgs moves within its
+          # release; the runner has room for several times that.
+          df -h /
           bash .github/scripts/flake-bump-diff.sh "$RUNNER_TEMP/lock/old.lock" "$RUNNER_TEMP/lock/new.lock" "$RUNNER_TEMP/diffs"
           df -h /
 
