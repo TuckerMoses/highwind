@@ -6,6 +6,10 @@ All notable changes to highwind.
 
 Work not yet in a pull request lives in the repository's issues.
 
+### Added (herdr-summarizer as an option)
+- Home Manager option `highwind.herdrSummarizer.enable` (off by default; it calls a model through `claude -p`): each switch `herdr plugin link`s the summarizer plugin the module already places, like the pinned plugins, so a closure that turns it on gets pane descriptions, the sidebar's `$summary`/`$heat`/`$stale` and the `prefix+a` descriptions on every machine instead of only where `install.sh` was run. Turning it off does not unlink it
+- Check `home-closure`: the summarizer is linked only with the option on, with or without `highwind.herdrPlugins.enable`
+
 ### Added (unfree packages, allowed by name)
 - Home Manager option `highwind.unfreeLists`: plain-text files in the machine closure (`packages/unfree.txt`), one package name per line; nixpkgs builds the unfree packages they name and still refuses every other one (it is the configuration's `nixpkgs.config.allowUnfreePredicate`)
 - `highwind-pkg add --unfree <attr>`: allows each unfree package by name in `packages/unfree.txt` and adds it, both lists put back if the switch fails; without `--unfree`, `add` and `try` refuse a package nixpkgs would refuse, naming the command to run instead of failing in the switch. `remove` leaves the allowance and says so

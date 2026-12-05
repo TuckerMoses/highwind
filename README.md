@@ -75,7 +75,7 @@ highwind/
 | **starship** | Cross-shell prompt (minimal single-line, language detection) |
 | **zsh** | Zsh shell via Oh My Zsh (fzf-tab, autosuggestions, syntax-highlighting) |
 
-Claude Code notifications and sounds are handled by Herdr (toasts, `prefix+o` jump-to-agent, and its built-in sounds via `[ui.sound]`). The opt-in `herdr-summarizer/` plugin is not stowed; `herdr-summarizer/install.sh` links it.
+Claude Code notifications and sounds are handled by Herdr (toasts, `prefix+o` jump-to-agent, and its built-in sounds via `[ui.sound]`). The opt-in `herdr-summarizer/` plugin is not stowed; on a Nix home `highwind.herdrSummarizer.enable = true;` links it at each switch, elsewhere `herdr-summarizer/install.sh` does.
 
 ## Nix
 

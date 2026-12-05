@@ -4,7 +4,8 @@
 # names are in home.path, with highwind-pkg and direnv; a name nixpkgs lacks stops the
 # evaluation with a message naming the file and line, and one not built for this system is
 # skipped with a warning. A name in a highwind.unfreeLists file is the one unfree package its
-# nixpkgs builds; with no list, unrar stays refused.
+# nixpkgs builds; with no list, unrar stays refused. highwind.herdrSummarizer.enable adds
+# herdr-summarizer to the plugins the activation links, and nothing links it when it is off.
 {
   pkgs,
   self,
@@ -31,6 +32,13 @@ let
   bad = self.lib.mkHome "alice" system { highwind.packageLists = [ broken ]; };
   withUnfree = self.lib.mkHome "alice" system { highwind.unfreeLists = [ ./package-lists/unfree.txt ]; };
   builds = p: (builtins.tryEval p.drvPath).success;
+  summarizerPath = "${home}/.local/share/highwind/herdr-summarizer-plugin";
+  linkScript = c: c.config.home.activation.highwindHerdrPlugins.data or "";
+  summarizerOn = self.lib.mkHome "alice" system { highwind.herdrSummarizer.enable = true; };
+  summarizerAlone = self.lib.mkHome "alice" system {
+    highwind.herdrSummarizer.enable = true;
+    highwind.herdrPlugins.enable = false;
+  };
   act = hm.activationPackage;
   hp = hm.config.home.path;
 
@@ -55,6 +63,16 @@ assert lib.assertMsg (!builds hm.pkgs.unrar)
   "home-closure: unrar, unfree and in no highwind.unfreeLists file, is allowed";
 assert lib.assertMsg (!withUnfree.pkgs.config.allowUnfreePredicate { pname = "obsidian"; })
   "home-closure: highwind.unfreeLists allows a name it does not list";
+assert lib.assertMsg (lib.hasInfix "[herdr-summarizer]=${summarizerPath}" (linkScript summarizerOn))
+  "home-closure: highwind.herdrSummarizer.enable does not link herdr-summarizer from ${summarizerPath}";
+assert lib.assertMsg (lib.hasInfix "[vim-herdr-navigation]=" (linkScript summarizerOn))
+  "home-closure: with the summarizer on, the pinned plugins are no longer linked";
+assert lib.assertMsg (!lib.hasInfix "herdr-summarizer" (linkScript hm))
+  "home-closure: herdr-summarizer is linked with highwind.herdrSummarizer.enable off";
+assert lib.assertMsg (
+  lib.hasInfix "[herdr-summarizer]=" (linkScript summarizerAlone)
+  && !lib.hasInfix "[vim-herdr-navigation]=" (linkScript summarizerAlone)
+) "home-closure: the summarizer on and herdrPlugins off should link the summarizer alone";
 assert lib.assertMsg (lib.elem wantWarning hm.config.warnings)
   "home-closure: no warning '${wantWarning}' among ${builtins.toJSON hm.config.warnings}";
 pkgs.runCommand "check-home-closure" { } ''

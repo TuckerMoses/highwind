@@ -98,6 +98,15 @@ let
   # Never fails the activation.
   pluginDir = ".local/share/highwind/herdr-plugins";
   herdrPlugins = d.herdr-plugins.plugins;
+  summarizerDir = ".local/share/highwind/herdr-summarizer-plugin";
+  # Each plugin id the activation links, with the stable path its build sits at.
+  linkedPlugins =
+    lib.optionalAttrs cfg.herdrPlugins.enable (
+      lib.mapAttrs (id: _: "${config.home.homeDirectory}/${pluginDir}/${id}") herdrPlugins
+    )
+    // lib.optionalAttrs cfg.herdrSummarizer.enable {
+      herdr-summarizer = "${config.home.homeDirectory}/${summarizerDir}";
+    };
 
   # ── Package lists ──────────────────────────────────────────────────────────
   lists = import ../lib/package-lists.nix { inherit lib; } {
@@ -127,8 +136,11 @@ let
       if ! list=$(${herdr} plugin list --json 2>/dev/null); then
         echo "highwind: herdr plugin list failed; herdr plugins not linked (run highwind-switch again)" >&2; return 0
       fi
-      for id in ${lib.escapeShellArgs (lib.attrNames herdrPlugins)}; do
-        want=$(readlink -f ${lib.escapeShellArg "${config.home.homeDirectory}/${pluginDir}"}/"$id") || want=""
+      local -A at=(${
+        lib.concatStrings (lib.mapAttrsToList (id: path: "[${lib.escapeShellArg id}]=${lib.escapeShellArg path} ") linkedPlugins)
+      })
+      for id in "''${!at[@]}"; do
+        want=$(readlink -f "''${at[$id]}") || want=""
         kind="" got=""
         read -r kind got < <(${pkgs.jq}/bin/jq -r --arg id "$id" \
           '.result.plugins[]? | select(.plugin_id == $id) | "\(.source.kind) \(.plugin_root)"' <<<"$list") || true
@@ -198,6 +210,18 @@ in
         Place herdr's third-party plugins (vim-herdr-navigation, herdr-plus, herdr-fingers), built
         by Nix at the pins in bootstrap.sh, under ~/${pluginDir}, and `herdr plugin link` each.
         Off, none is placed or linked; turning it off later does not unlink the ones herdr has.
+      '';
+    };
+    herdrSummarizer.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        `herdr plugin link` the herdr-summarizer plugin (herdr-summarizer/), whose hook runs
+        herdr-summarize on herdr's events: pane descriptions and the sidebar's $summary, $heat
+        and $stale tokens, and the descriptions in the prefix+a picker. Off by default because it
+        calls a model through `claude -p` (Haiku on each finished agent turn, Opus once per stale
+        session), so it needs Claude Code logged in. Turning it off later does not unlink it:
+        `herdr plugin unlink herdr-summarizer`.
       '';
     };
     packageLists = lib.mkOption {
@@ -317,8 +341,8 @@ in
       )
       // {
         ".oh-my-zsh".source = d.oh-my-zsh-bundle;
-        # A path that stays the same across rebuilds; linking it into herdr stays manual.
-        ".local/share/highwind/herdr-summarizer-plugin".source = d.summarizer-plugin;
+        # A path that stays the same across rebuilds; highwind.herdrSummarizer.enable links it.
+        "${summarizerDir}".source = d.summarizer-plugin;
       }
       // skills.files
       // lib.optionalAttrs cfg.herdrPlugins.enable (
@@ -328,7 +352,7 @@ in
     # highwind-switch reads it from $XDG_CONFIG_HOME, which is where xdg.configFile places it.
     xdg.configFile."highwind/flake" = lib.mkIf (cfg.flake != null) { text = cfg.flake + "\n"; };
 
-    home.activation.highwindHerdrPlugins = lib.mkIf cfg.herdrPlugins.enable (
+    home.activation.highwindHerdrPlugins = lib.mkIf (linkedPlugins != { }) (
       lib.hm.dag.entryAfter [ "linkGeneration" ] herdrPluginLinks
     );
 
