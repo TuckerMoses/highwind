@@ -98,6 +98,16 @@ in
         after this file, so it wins on any key both set) and installs no git of its own.
       '';
     };
+    claude.statusLine.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Place a Claude Code status line script at ~/.claude/statusline-command.sh (herdr agent
+        name, folder, git state, context use, model). Claude Code runs it only once
+        ~/.claude/settings.json, which highwind does not manage, has the statusLine entry shown in
+        the script's header. Off on a machine where something else places that file.
+      '';
+    };
     skills.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -148,6 +158,17 @@ in
     # ── git ────────────────────────────────────────────────────────────────────
     # ~/.config/git/config, read before ~/.gitconfig: a machine's own identity and settings there
     # keep winning. package = null: the machine's git stays the one on PATH (on macOS, Apple's).
+    # ── Claude Code status line ────────────────────────────────────────────────
+    # Only the script: the statusLine entry belongs to ~/.claude/settings.json, which Claude Code
+    # rewrites itself, so it stays out of Nix. jq and git come from the base's tools (on a Mac,
+    # git is the machine's own).
+    (lib.mkIf (cfg.enable && cfg.claude.statusLine.enable) {
+      home.file.".claude/statusline-command.sh" = {
+        source = ./opinionated/claude-statusline.sh;
+        executable = true;
+      };
+    })
+
     (lib.mkIf (cfg.enable && cfg.git.enable) {
       programs.git = {
         enable = true;

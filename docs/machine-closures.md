@@ -171,6 +171,20 @@ highwind.opinionated.packages.exclude = [ "yazi" ];   # one tool of a group, lef
 - To promote a tool to every machine that takes the set: a highwind pull request adding its line
   to a group. `highwind-pkg add` stays the quick local route.
 
+Two more pieces come with the set, each with its own switch: git's configuration
+(`highwind.opinionated.git.enable`: delta, histogram diffs, three aliases; the identity stays in
+`~/.gitconfig`) and a Claude Code status line (`highwind.opinionated.claude.statusLine.enable`:
+herdr agent name, folder, git state, context use, model). The status line is only the script, at
+`~/.claude/statusline-command.sh`. Claude Code runs it once `~/.claude/settings.json` has this
+entry, which the machine adds itself, since Claude Code rewrites that file and highwind leaves it
+alone:
+
+```json
+"statusLine": { "type": "command", "command": "bash \"$HOME/.claude/statusline-command.sh\"" }
+```
+
+Switch it off on a machine where something else already places that file.
+
 ## Packages
 
 The command-line tools a person wants are personal, so their list lives in the closure; the

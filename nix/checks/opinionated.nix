@@ -53,6 +53,10 @@ let
     highwind.opinionated.enable = true;
     highwind.packageLists = [ ./opinionated/own.txt ];
   };
+  noStatusLine = mk {
+    highwind.opinionated.enable = true;
+    highwind.opinionated.claude.statusLine.enable = false;
+  };
 
   # As a route other than lib.mkHome builds a home: nixpkgs as it is, no unstable attribute.
   plain = self.inputs.home-manager.lib.homeManagerConfiguration {
@@ -100,8 +104,30 @@ assert check ((builtins.tryEval plain.activationPackage.drvPath).success) "on a 
 assert check (lib.elem "uv" (names plain)) "on a plain nixpkgs pkgs the set's unstable.uv is not installed";
 assert check (lib.elem "cowsay" (names plain)) "on a plain nixpkgs pkgs a closure list's unstable.cowsay is not installed";
 assert check (lib.elem wantDoubled doubled.config.warnings) "no warning for a closure list naming ripgrep: ${builtins.toJSON doubled.config.warnings}";
-pkgs.runCommand "check-opinionated" { } ''
+pkgs.runCommand "check-opinionated" {
+  nativeBuildInputs = [
+    pkgs.jq
+    pkgs.git
+  ];
+} ''
   fail() { echo "opinionated: FAIL: $*" >&2; exit 1; }
+
+  # ── Claude Code status line ───────────────────────────────────────────────
+  # Placed and executable with the set on, absent with its switch off; run on a sample of what
+  # Claude Code sends, in a git repo, it prints the session, branch, context and model.
+  sl=${fixture.config.home-files}/.claude/statusline-command.sh
+  [ -x "$sl" ] || fail "the set on places no executable ~/.claude/statusline-command.sh"
+  [ ! -e ${noStatusLine.config.home-files}/.claude/statusline-command.sh ] \
+    || fail "claude.statusLine.enable = false still places the status line"
+  export HOME=$TMPDIR/home; mkdir -p $HOME/work/repo
+  git -C $HOME/work/repo init -q -b main
+  printed=$(jq -n --arg d "$HOME/work/repo" '{workspace: {current_dir: $d}, session_name: "probe",
+    model: {display_name: "Opus 5.5"}, context_window: {used_percentage: 42}}' | bash "$sl")
+  plain=$(printf '%s' "$printed" | sed 's/\x1b\[[0-9;]*m//g')
+  [ "$plain" = "probe ~/work/repo main ctx:42% Opus 5.5" ] \
+    || fail "the status line printed '$plain', not 'probe ~/work/repo main ctx:42% Opus 5.5'"
+  echo "opinionated: the Claude Code status line is placed, switchable, and prints: $plain"
+
   hp=${fixture.config.home.path}
   for b in rg fd yazi uv btop pandoc grip; do
     [ -x $hp/bin/$b ] || fail "the fixture's home.path has no bin/$b"
