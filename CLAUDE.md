@@ -249,7 +249,9 @@ Design and reasons: `docs/design/nix-dotfiles.md`; how a machine's own flake use
   with the file and line, a package not built for the system is skipped with a warning. `highwind-pkg
   add|remove|list|search` edits a list, checks the attribute in the closure's pinned nixpkgs, runs
   `highwind-switch` (putting the list back if it fails) and prints the commit line; it never commits, and nothing
-  here uses `nix profile` or `nix-env -i`. `highwind.direnv.enable` (direnv and nix-direnv; `.zshrc` runs the
+  here uses `nix profile` or `nix-env -i`. Unfree packages are refused unless `highwind.unfreeLists` names them
+  (`packages/unfree.txt`, one `lib.getName` per line; it sets `nixpkgs.config.allowUnfreePredicate`);
+  `highwind-pkg add --unfree` writes that file, and `add`/`try` say to use it when nixpkgs would refuse. `highwind.direnv.enable` (direnv and nix-direnv; `.zshrc` runs the
   hook) and `highwind.nixFlakes.enable` (`~/.config/nix/nix.conf`) are on by default. The aliases zsh and bash
   share are `zsh/.config/highwind/aliases.sh`; bash's two lines are in `docs/machine-closures.md` ("Shells").
 - **herdr plugins:** on the Nix route the three pinned plugins are Nix builds at the pins in `bootstrap.sh` (still

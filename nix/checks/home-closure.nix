@@ -3,7 +3,8 @@
 # when it is given no --flake and no $HIGHWIND_FLAKE. The packages a highwind.packageLists file
 # names are in home.path, with highwind-pkg and direnv; a name nixpkgs lacks stops the
 # evaluation with a message naming the file and line, and one not built for this system is
-# skipped with a warning.
+# skipped with a warning. A name in a highwind.unfreeLists file is the one unfree package its
+# nixpkgs builds; with no list, unrar stays refused.
 {
   pkgs,
   self,
@@ -28,6 +29,8 @@ let
     highwind.packageLists = [ common ];
   };
   bad = self.lib.mkHome "alice" system { highwind.packageLists = [ broken ]; };
+  withUnfree = self.lib.mkHome "alice" system { highwind.unfreeLists = [ ./package-lists/unfree.txt ]; };
+  builds = p: (builtins.tryEval p.drvPath).success;
   act = hm.activationPackage;
   hp = hm.config.home.path;
 
@@ -46,6 +49,12 @@ assert lib.assertMsg (badMessages == [ wantMessage ])
   "home-closure: a list naming a missing attribute gave the failed assertions ${builtins.toJSON badMessages}, expected [ ${wantMessage} ]";
 assert lib.assertMsg (!(builtins.tryEval bad.activationPackage.drvPath).success)
   "home-closure: a list naming a missing attribute evaluates";
+assert lib.assertMsg (builds withUnfree.pkgs.unrar)
+  "home-closure: unrar, named in highwind.unfreeLists, is still refused";
+assert lib.assertMsg (!builds hm.pkgs.unrar)
+  "home-closure: unrar, unfree and in no highwind.unfreeLists file, is allowed";
+assert lib.assertMsg (!withUnfree.pkgs.config.allowUnfreePredicate { pname = "obsidian"; })
+  "home-closure: highwind.unfreeLists allows a name it does not list";
 assert lib.assertMsg (lib.elem wantWarning hm.config.warnings)
   "home-closure: no warning '${wantWarning}' among ${builtins.toJSON hm.config.warnings}";
 pkgs.runCommand "check-home-closure" { } ''

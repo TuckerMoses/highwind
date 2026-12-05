@@ -6,7 +6,7 @@
 
 usage() {
   cat <<'EOF'
-Usage: highwind-pkg add <attr>... [--list NAME] [--no-switch]
+Usage: highwind-pkg add <attr>... [--list NAME] [--unfree] [--no-switch]
        highwind-pkg remove <attr>... [--list NAME] [--no-switch]
        highwind-pkg list [--list NAME]
        highwind-pkg search <term>...
@@ -20,6 +20,7 @@ committed: it ends by printing the git commit line to run.
             homeConfigurations."USER@HOST".pkgs), refuses one already listed, appends it
             (in order, if the list is sorted), then switches. One the opinionated tool set
             installs here (highwind.opinionated.packages) is refused, as is one it excludes.
+            An unfree package nixpkgs refuses here is refused too, saying to use --unfree.
   remove    Deletes each attribute's line (an attribute not listed is an error), then switches.
             For one the opinionated tool set installs, it prints the exclude line instead.
   list      Prints the attributes in the list.
@@ -31,6 +32,9 @@ committed: it ends by printing the git commit line to run.
                  $XDG_CONFIG_HOME/highwind/flake (the highwind.flake option writes it).
   --config NAME  The configuration (default: <user>@<short hostname>, or <user>@mac on macOS).
   --list NAME    The list: packages/NAME.txt in the closure. Default: common.
+  --unfree       With add: allow each unfree package given, by name, in packages/unfree.txt
+                 (read through highwind.unfreeLists), and add it. remove never touches that
+                 list: it says when a name stays allowed there.
   --no-switch    Edit the list only.
 EOF
 }
@@ -52,6 +56,7 @@ flake=""
 config=""
 name=common
 switch=1
+unfree=0
 args=()
 cmdline=()
 while (($#)); do
@@ -61,6 +66,7 @@ while (($#)); do
     --config) config=${2:?--config needs a name}; shift 2 ;;
     --list) name=${2:?--list needs a name}; shift 2 ;;
     --no-switch) switch=0; shift ;;
+    --unfree) unfree=1; shift ;;
     -h | --help) usage; exit 0 ;;
     -*) usage >&2; die "unknown option: $1" ;;
     *) args+=("$1"); shift ;;
@@ -70,6 +76,8 @@ case $cmd in
   add | remove | search | try) ((${#args[@]})) || die "$cmd needs at least one argument" ;;
   list) ((${#args[@]} == 0)) || die "list takes no arguments" ;;
 esac
+((unfree == 0)) || [[ $cmd == add ]] || die "--unfree goes with add"
+[[ $name != unfree ]] || die "packages/unfree.txt holds allowed names, not packages: use add --unfree"
 [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "--list wants a plain name like common, not '$name'"
 if [[ $cmd == add || $cmd == remove || $cmd == try ]]; then
   attr_re="^[A-Za-z_][A-Za-z0-9_'-]*(\.[A-Za-z_][A-Za-z0-9_'-]*)*$"
@@ -130,13 +138,16 @@ if [[ $cmd == try ]]; then
       if !l.hasAttrByPath path p then \"missing\"
       else let d = l.getAttrFromPath path p; in
         if !l.isDerivation d then \"set\"
-        else if l.meta.availableOn p.stdenv.hostPlatform d then \"ok\" else \"unavailable\")" 2> "$err") \
+        else if !l.meta.availableOn p.stdenv.hostPlatform d then \"unavailable\"
+        else if (d.meta.unfree or false) && !(p.config.allowUnfree || (p.config.allowUnfreePredicate or (_: false)) d) then \"unfree\"
+        else \"ok\")" 2> "$err") \
     || die "could not evaluate homeConfigurations.\"$config\" in $flake: $(tail -5 "$err")"
   inst=()
   for a in "${args[@]}"; do
     case $(jq -r --arg a "$a" '.[$a]' <<< "$info") in
       ok) inst+=("$hc.pkgs.$a") ;;
       unavailable) die "$a is not available on this system" ;;
+      unfree) die "$a is unfree and not allowed here, so nixpkgs refuses it; to allow it by name and install it: highwind-pkg add --unfree $a" ;;
       set) die "$a is a set of packages, not a package; name one inside it" ;;
       *) die "nixpkgs (as pinned by $flake) has no attribute $a; try: highwind-pkg search $a" ;;
     esac
@@ -169,13 +180,20 @@ fi
 # One evaluation: the lists the configuration reads, and for `add` what each attribute is in
 # the pinned nixpkgs (the same pkgs the switch builds with). The attributes were checked
 # against the pattern above, so they are safe inside the Nix string.
-want=""
-if [[ $cmd == add ]]; then want=$(printf '"%s" ' "${args[@]}"); fi
+want=$(printf '"%s" ' "${args[@]}")
 expr="hc: let p = hc.pkgs; l = p.lib; in {
   lists = map toString (hc.config.highwind.packageLists or [ ]);
   provided = hc.config.highwind.opinionated.packages.provided or { };
   excluded = hc.config.highwind.opinionated.packages.exclude or [ ];
-  attrs = l.genAttrs [ $want ] (a: let path = l.splitString \".\" a; in
+  unfreeLists = map toString (hc.config.highwind.unfreeLists or [ ]);
+  # Each unfree attribute given: its name, as highwind.unfreeLists wants it, and whether this
+  # configuration's nixpkgs already allows it.
+  unfree = l.filterAttrs (_: v: v != null) (l.genAttrs [ $want ] (a: let path = l.splitString \".\" a; in
+    if !l.hasAttrByPath path p then null
+    else let d = l.getAttrFromPath path p; in
+      if !l.isDerivation d || !(d.meta.unfree or false) then null
+      else { name = l.getName d; allowed = p.config.allowUnfree || (p.config.allowUnfreePredicate or (_: false)) d; }));
+  attrs = l.genAttrs (if \"$cmd\" == \"add\" then [ $want ] else [ ]) (a: let path = l.splitString \".\" a; in
     if !l.hasAttrByPath path p then \"missing\"
     else let d = l.getAttrFromPath path p; in
       if !l.isDerivation d then \"set\"
@@ -193,6 +211,38 @@ listed() { attrs | grep -qxF -- "$1"; }
 # The opinionated tool group that installs $1 here, if any (highwind.opinionated.packages).
 group() { jq -r --arg a "$1" '.provided[$a] // empty' <<< "$info"; }
 excluded() { jq -e --arg a "$1" '.excluded | index($a) != null' <<< "$info" > /dev/null; }
+# ── Unfree list ──────────────────────────────────────────────────────────────
+urel=packages/unfree.txt
+ufile=$flake/$urel
+ubackup=$(mktemp)
+trap 'rm -f "$err" "$backup" "$ubackup"' EXIT
+# The name an unfree attribute $1 is allowed by; nothing when it is not unfree.
+unfree_name() { jq -r --arg a "$1" '(.unfree // {})[$a].name // empty' <<< "$info"; }
+unfree_allowed() { jq -e --arg a "$1" '(.unfree // {})[$a].allowed == true' <<< "$info" > /dev/null; }
+unfree_names() { sed -e 's/#.*//' -e 's/[[:space:]]//g' -e '/^$/d' "$ufile"; }
+uadd=()
+if [[ $cmd == add ]]; then
+  for a in "${args[@]}"; do
+    n=$(unfree_name "$a")
+    if [[ -z $n ]]; then
+      ((unfree == 0)) || echo "highwind-pkg: $a is not unfree; nothing to allow" >&2
+    elif ! unfree_allowed "$a"; then
+      ((unfree)) || die "$a is unfree, and nixpkgs refuses it until it is allowed; to allow $n by name and add it: highwind-pkg add --unfree $a"
+      uadd+=("$n")
+    fi
+  done
+  if ((${#uadd[@]})); then
+    start="To start it: create $urel, set highwind.unfreeLists = [ ../$urel ]; in the closure's file for $config, git -C $flake add $urel, and switch"
+    [[ -f $ufile ]] || die "no list $urel in $flake. $start"
+    if git -C "$flake" rev-parse --is-inside-work-tree > /dev/null 2>&1; then
+      git -C "$flake" ls-files --error-unmatch -- "$urel" > /dev/null 2>&1 \
+        || die "$urel is not tracked by git, so the flake cannot see it: git -C $flake add $urel"
+    fi
+    jq -e --arg f "/$urel" 'any((.unfreeLists // [])[]; endswith($f))' <<< "$info" > /dev/null \
+      || die "homeConfigurations.\"$config\" does not read $urel, so a name in it would allow nothing. $start"
+  fi
+fi
+
 cp "$file" "$backup"
 if [[ $cmd == add ]]; then
   for a in "${args[@]}"; do
@@ -227,6 +277,14 @@ if [[ $cmd == add ]]; then
       echo "$a" >> "$file"
     fi
   done
+  if ((${#uadd[@]})); then
+    cp "$ufile" "$ubackup"
+    [[ ! -s $ufile || $(tail -c1 "$ufile") == "" ]] || echo >> "$ufile"
+    for n in "${uadd[@]}"; do
+      unfree_names | grep -qxF -- "$n" || echo "$n" >> "$ufile"
+    done
+    echo "highwind-pkg: allowed ${uadd[*]} in $urel"
+  fi
   verb=add
 else
   for a in "${args[@]}"; do
@@ -237,6 +295,10 @@ else
     fi
     g=$(group "$a")
     [[ -z $g ]] || echo "highwind-pkg: note: $a is also in the opinionated group $g, so it stays installed" >&2
+    n=$(unfree_name "$a")
+    if [[ -n $n && -f $ufile ]] && unfree_names | grep -qxF -- "$n"; then
+      echo "highwind-pkg: note: $n stays allowed in $urel; delete its line there if nothing else needs it" >&2
+    fi
   done
   for a in "${args[@]}"; do
     LC_ALL=C awk -v a="$a" '{ k = $0; sub(/#.*/, "", k); gsub(/[[:space:]]/, "", k) } k != a' "$file" > "$file.new"
@@ -248,14 +310,22 @@ fi
 if [[ $verb == add ]]; then echo "highwind-pkg: added ${args[*]} to $rel"; else echo "highwind-pkg: removed ${args[*]} from $rel"; fi
 
 # ── Switch ───────────────────────────────────────────────────────────────────
+restore() {
+  cat "$backup" > "$file"
+  if ((${#uadd[@]})); then cat "$ubackup" > "$ufile"; fi
+}
 commit_line() {
-  printf "git -C %q commit -m 'packages: %s %s' -- %q\n" "$flake" "$verb" "${args[*]//\'/}" "$rel"
+  if ((${#uadd[@]})); then
+    printf "git -C %q commit -m 'packages: %s %s (unfree, allowed by name)' -- %q %q\n" "$flake" "$verb" "${args[*]//\'/}" "$rel" "$urel"
+  else
+    printf "git -C %q commit -m 'packages: %s %s' -- %q\n" "$flake" "$verb" "${args[*]//\'/}" "$rel"
+  fi
 }
 if ((switch)); then
   sw=$(command -v highwind-switch || echo "${HIGHWIND_PKG_SWITCH:-}")
-  [[ -n $sw ]] || { cat "$backup" > "$file"; die "highwind-switch not found; $rel put back as it was"; }
+  [[ -n $sw ]] || { restore; die "highwind-switch not found; the lists put back as they were"; }
   if ! "$sw" --flake "$flake" --config "$config"; then
-    cat "$backup" > "$file"
+    restore
     die "highwind-switch failed; $rel put back as it was (the $verb of ${args[*]} undone)"
   fi
 else

@@ -106,6 +106,18 @@ let
     # For unstable. lines where pkgs has no unstable (any route but lib.mkHome).
     unstable = self.inputs.nixpkgs-unstable.legacyPackages.${pkgs.stdenv.hostPlatform.system};
   };
+  # The names highwind.unfreeLists allows (lib.getName of a package: obsidian, not
+  # obsidian-1.13.7), one per line, `#` comments allowed.
+  unfreeNames = lib.unique (
+    lib.concatMap (
+      f:
+      lib.filter (n: n != "") (
+        map (line: lib.trim (lib.head (lib.splitString "#" line))) (
+          lib.splitString "\n" (builtins.readFile f)
+        )
+      )
+    ) cfg.unfreeLists
+  );
   herdrPluginLinks = ''
     highwindHerdrPlugins() {
       local list id want kind got
@@ -199,6 +211,18 @@ in
         this system is skipped with a warning. highwind-pkg edits these files.
       '';
     };
+    unfreeLists = lib.mkOption {
+      type = lib.types.listOf lib.types.path;
+      default = [ ];
+      example = lib.literalExpression "[ ../packages/unfree.txt ]";
+      description = ''
+        Plain-text files, one package name per line (obsidian; the name without its version, as
+        lib.getName gives it), `#` comments allowed. nixpkgs builds an unfree package these name
+        and still refuses every other one. Set, it is the configuration's
+        nixpkgs.config.allowUnfreePredicate, so do not set that too: one would replace the other.
+        `highwind-pkg add --unfree` edits packages/unfree.txt.
+      '';
+    };
     direnv.enable = lib.mkOption {
       type = lib.types.bool;
       default = true;
@@ -251,6 +275,10 @@ in
       pkgs.nerd-fonts.jetbrains-mono
     ]
     ++ lists.packages;
+
+    nixpkgs.config = lib.mkIf (unfreeNames != [ ]) {
+      allowUnfreePredicate = pkg: lib.elem (lib.getName pkg) unfreeNames;
+    };
 
     programs.direnv = lib.mkIf cfg.direnv.enable {
       enable = true;

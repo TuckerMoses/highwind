@@ -6,6 +6,11 @@ All notable changes to highwind.
 
 Work not yet in a pull request lives in the repository's issues.
 
+### Added (unfree packages, allowed by name)
+- Home Manager option `highwind.unfreeLists`: plain-text files in the machine closure (`packages/unfree.txt`), one package name per line; nixpkgs builds the unfree packages they name and still refuses every other one (it is the configuration's `nixpkgs.config.allowUnfreePredicate`)
+- `highwind-pkg add --unfree <attr>`: allows each unfree package by name in `packages/unfree.txt` and adds it, both lists put back if the switch fails; without `--unfree`, `add` and `try` refuse a package nixpkgs would refuse, naming the command to run instead of failing in the switch. `remove` leaves the allowance and says so
+- Checks: `home-closure` (a listed name builds, an unlisted one stays refused) and `scripts` (the `--unfree` paths of `highwind-pkg`)
+
 ### Changed (how changes arrive)
 - A pull request is the proposal (merged accepts, closed rejects). `docs/proposals/` is retired: of its 13 files, 5 become pull requests (from issues #9 to #13), 5 are inbox issues #14 to #18, and 3 were overtaken (`mise-version-manager`, `jujutsu-adoption`, `quick-config-fixes`); all stay in git history
 - Issues are a bounded inbox: three labels only (`needs-decision`, `waiting-upstream`, `needs-real-machine`), at most six open, each saying in its first lines what closes it; the scout drains them weekly (an answer becomes a pull request, real-machine work becomes a draft pull request) and closes one with no owner comment for six weeks
