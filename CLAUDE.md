@@ -65,7 +65,7 @@ To add a new tool's config:
 | **nvim** | `.config/nvim/` | Neovim with Claude Code sync (auto-reload, diffview.nvim, claudecode.nvim) |
 | **starship** | `.config/starship.toml` | Starship cross-shell prompt (minimal single-line, language detection) |
 | **herdr** | `.config/herdr/config.toml`, `.config/herdr/plugins/config/cloudmanic.herdr-plus/` (its settings and generic quick actions; project templates and worktree layouts come from the machine closure), `.local/bin/herdr-{summarize,recent,plugins,login-warning}` | Herdr terminal workspace manager (tmux-style keys, vim-herdr-navigation, sounds, pane descriptions + `prefix+a` recent-sessions picker, tab-bar ZOOM pill and Claude login-expiry warning, tuicr diff review popup `prefix+alt+r`; plugins herdr-plus and herdr-fingers (trial)). Every plugin is pinned with `--ref` in `bootstrap.sh`; the user moves pins with `herdr-plugins update` (agents never do: see Rules for AI Assistants; reading `review` output: `herdr-plugins help`) — stowed with `--no-folding` |
-| **herdr-summarizer** | *(not stowed)* `install.sh`, `plugin/` | Opt-in herdr plugin: on agent turn-end, agent-detected, pane-moved and pane-focused events it runs `herdr-summarize` (labels, status, stale reviews, descriptions). No timer. `install.sh` links it; never run by `bootstrap.sh` |
+| **herdr-summarizer** | *(not stowed)* `install.sh`, `plugin/` | Opt-in herdr plugin: on agent turn-end, agent-detected, pane-moved and pane-focused events it runs `herdr-summarize` (labels, status, stale reviews, descriptions). No timer. On the Nix route `highwind.herdrSummarizer.enable` links it at each switch (off by default); elsewhere `install.sh` does; never run by `bootstrap.sh` |
 | **zsh** | `.zshrc` | Zsh shell via Oh My Zsh (plugins: git, wd, fzf-tab, autosuggestions, syntax-highlighting) |
 
 ### Notifications
@@ -257,7 +257,8 @@ Design and reasons: `docs/design/nix-dotfiles.md`; how a machine's own flake use
 - **herdr plugins:** on the Nix route the three pinned plugins are Nix builds at the pins in `bootstrap.sh` (still
   the one place a pin is written), with their source and Go/Rust hashes in `nix/packages/herdr-plugins/hashes.nix`,
   keyed by commit. The module places them under `~/.local/share/highwind/herdr-plugins/` and `herdr plugin link`s
-  each (`highwind.herdrPlugins.enable`, on in store mode). A moved pin stops the build until `hashes.nix` is
+  each (`highwind.herdrPlugins.enable`, on in store mode); `highwind.herdrSummarizer.enable` (off: it calls a
+  model) links the summarizer plugin the same way. A moved pin stops the build until `hashes.nix` is
   replaced with what `nix run .#herdr-plugin-hashes` prints. On a Nix home, `herdr-plugins update` reviews a
   Nix-built plugin, moves its pin in the highwind checkout's `bootstrap.sh` (`--repo DIR`, else
   `$HIGHWIND_CHECKOUT`, else `~/highwind`; never the machine's flake) without reinstalling it, and prints those two

@@ -105,7 +105,7 @@ footer { font-size: 13px; color: var(--muted); }
         <tr><td><code>bootstrap.sh</code></td><td>(run by hand)</td><td>Installs the plugins, each at a pinned commit: the <code>--ref</code> on its <code>herdr plugin install</code> line is the only place a pin is recorded.</td></tr>
         <tr><td><code>herdr/.local/bin/herdr-login-warning</code></td><td><code>~/.local/bin/herdr-login-warning</code></td><td>Tab-bar warning while the Claude login is under a day from expiry, expired or signed out. Checked every 5 minutes; gone once you run <code>claude auth login</code>.</td></tr>
         <tr><td><code>herdr-summarizer/plugin/</code></td><td>linked into herdr's plugin registry</td><td>The herdr plugin that runs <code>herdr-summarize</code> on herdr events. Not stowed.</td></tr>
-        <tr><td><code>herdr-summarizer/install.sh</code></td><td>run by hand</td><td>Opt-in installer for that plugin. <code>bootstrap.sh</code> never runs it, because the plugin calls a model.</td></tr>
+        <tr><td><code>herdr-summarizer/install.sh</code></td><td>run by hand</td><td>Opt-in installer for that plugin. <code>bootstrap.sh</code> never runs it, because the plugin calls a model. On a Nix home, set <code>highwind.herdrSummarizer.enable = true;</code> instead: every switch links it, so it follows the closure to each machine.</td></tr>
         <tr><td>(not in the repo)</td><td><code>~/.local/state/herdr-summarizer/</code></td><td>State, event log and worker log.</td></tr>
       </tbody>
     </table></div>
