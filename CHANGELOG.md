@@ -12,6 +12,18 @@ Work not yet in a pull request lives in the repository's issues.
 - `/build-proposals` shrinks to what still needs a real machine: one pull request or `needs-real-machine` issue at a time, tried with `highwind-switch --sandbox`, `highwind-pkg try` and `host-vm` before anything goes live
 - `docs/plans/` is frozen as the record of what was built until 2026-11-29; pull request descriptions are the record from now on
 
+### Added (opinionated tool configuration)
+- `eza` and `bat` join the opinionated set's `general` group; `ll`, `la` and `lt` use eza where it is installed (check `cli-tools`)
+- fzf: `fd` as the finder, `bat` and `eza` previews, Catppuccin Mocha colours on its own widgets (check `fzf-config`)
+- Starship: a named Catppuccin Mocha palette used by every style, with the OS and container modules in front (check `starship-config`)
+- Opinionated set: git configuration (delta as the pager, histogram diffs, `lg`, `recent` and `undo` aliases); identity stays in `~/.gitconfig` (check `git-config`)
+- atuin searches through its daemon (`daemon-fuzzy`), which atuin starts itself; the sandbox stops that daemon on the way out (checks `atuin-daemon`, `closure-testing`)
+
+### Fixed (sandbox and switch)
+- `highwind-switch --dry-run` counts a folder link as changed when its target moves, instead of comparing it with `cmp`
+- `highwind-switch --sandbox` runs the sandbox from the closure's highwind (`nix run`), and a flake that exports a sandbox (highwind itself) runs its own
+- Issue marks (`In progress: <branch>`) are honoured only while fresh: two weeks, or an open pull request referencing the issue
+
 ### Added (testing any closure can use)
 - `highwind-switch --sandbox [--herdr [--no-attach]] [--keep] [--base DIR] [-- COMMAND]`: the closure's own user configuration, built with only `home.homeDirectory` changed to a throwaway home under `/tmp`, activated there (launchd agents, macOS defaults and systemd user services left out), its shell or COMMAND run there; refuses the real home, checks the real home's Nix profiles did not move, removes the home on exit. It is the sandbox program's new closure mode (`sandbox --closure FLAKE --config USER@HOST`), which also gains `--herdr`
 - `highwind-pkg try <attr>... [-- COMMAND]`: a `nix shell` with packages from the closure's pinned set, checked as for `add`; nothing installed
