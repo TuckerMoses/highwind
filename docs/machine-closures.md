@@ -193,7 +193,7 @@ keeps state on disk: a tool that has upgraded its database or cache may refuse a
 - Packages come from the nixpkgs the closure pins (through highwind's lock). An attribute nixpkgs
   lacks stops the evaluation with the file and line; a package not built for this system
   (its `meta.platforms`) is skipped with a warning, so one list can serve a Mac and a Linux
-  machine. Unfree packages stay refused, with nixpkgs' usual message.
+  machine. Unfree packages stay refused unless allowed by name (below).
 - Compilers and language runtimes do not belong here: they go in each project's own dev shell
   (a `flake.nix` with a `devShell`, entered by direnv's `use flake`).
 
@@ -207,6 +207,25 @@ highwind-pkg remove fd                 # delete the line, highwind-switch
 highwind-pkg list                      # what common.txt names
 highwind-pkg search ripgrep            # nix search in the pinned nixpkgs
 ```
+
+An unfree package (nixpkgs' `meta.unfree`: Obsidian, Google Chrome) is allowed by name in
+`packages/unfree.txt`, one name per line, read through `highwind.unfreeLists`. The name is
+the package's without its version (`lib.getName`: `obsidian`), which is usually its attribute.
+Every unfree package not named stays refused, so the file is also the record of which
+proprietary software the closure chose.
+
+```nix
+highwind.unfreeLists = [ ../packages/unfree.txt ];   # in the user's file; create and git add the file
+```
+
+```bash
+highwind-pkg add obsidian            # refused: says to use --unfree
+highwind-pkg add --unfree obsidian   # obsidian into unfree.txt and common.txt, then switch
+```
+
+`highwind.unfreeLists` sets the configuration's `nixpkgs.config.allowUnfreePredicate`; do not
+also set that option, as one would replace the other. `remove` leaves a name in `unfree.txt`
+(another list may still want it) and says so.
 
 It finds the closure as `highwind-switch` does, but with no `~/highwind` fallback (the base has
 no list). The list must already exist, be tracked by git and be read by the configuration;

@@ -299,5 +299,45 @@ checkLib.mkCheck "scripts" { path = [ pkgs.diffutils ]; } ''
   res=$(hp remove ripgrep) || fail "remove of a listed package the set also installs: $res"
   [[ "$res" == *"also in the opinionated group general, so it stays installed"* ]] || fail "remove doubled: no note, got: $res"
   unchanged "remove doubled"
-  echo "highwind-pkg: add (in order), duplicate, unknown attribute, remove, remove absent, undo on a failed switch, missing, untracked and unread lists, no closure; the opinionated set's packages refused on add, pointed at the exclude option on remove"
+
+  # Unfree: obsidian is unfree and not yet allowed; packages/unfree.txt is the list it goes in.
+  uanswer() {  # <unfreeLists JSON array> <allowed true|false>
+    printf '{"lists": %s, "attrs": {"obsidian": "ok"}, "unfree": {"obsidian": {"name": "obsidian", "allowed": %s}}, "unfreeLists": %s}\n' "$reads" "$2" "$1" > "$pk/eval.json"
+  }
+  ureads='["${builtins.storeDir}/x-source/packages/unfree.txt"]'
+  uanswer '[]' false
+  rm -f "$pk/switch-args"
+  ! res=$(hp add obsidian) || fail "add of a refused unfree package succeeded: $res"
+  [[ "$res" == *"highwind-pkg add --unfree obsidian"* ]] || fail "refused unfree: expected the --unfree command, got: $res"
+  unchanged "refused unfree"
+  ! res=$(hp add obsidian --unfree) || fail "add --unfree with no unfree list succeeded: $res"
+  [[ "$res" == *"no list packages/unfree.txt"* && "$res" == *"highwind.unfreeLists"* ]] \
+    || fail "no unfree list: expected 'no list packages/unfree.txt' and how to start it, got: $res"
+  printf '# allowed by name\n' > "$c/packages/unfree.txt"
+  cp "$c/packages/unfree.txt" "$pk/uoriginal"
+  git -C "$c" add packages/unfree.txt
+  ! res=$(hp add obsidian --unfree) || fail "add --unfree to an unread unfree list succeeded: $res"
+  [[ "$res" == *"does not read packages/unfree.txt"* ]] || fail "unread unfree list: got: $res"
+  unchanged "unread unfree list"
+  [ ! -e "$pk/switch-args" ] || fail "a refused unfree add ran highwind-switch"
+
+  uanswer "$ureads" false
+  echo 1 > "$pk/switch.rc"
+  ! res=$(hp add --unfree obsidian) || fail "add --unfree with a failing switch succeeded: $res"
+  unchanged "add --unfree with a failing switch"
+  cmp -s "$pk/uoriginal" "$c/packages/unfree.txt" || fail "a failed switch left packages/unfree.txt changed: $(cat "$c/packages/unfree.txt")"
+  echo 0 > "$pk/switch.rc"
+  res=$(hp add --unfree obsidian) || fail "add --unfree obsidian: $res"
+  grep -qxF obsidian "$c/packages/common.txt" || fail "add --unfree: obsidian not in common.txt: $(cat "$c/packages/common.txt")"
+  [ "$(cat "$c/packages/unfree.txt")" = "$(printf '# allowed by name\nobsidian')" ] \
+    || fail "add --unfree: unfree.txt is not the comment and obsidian: $(cat "$c/packages/unfree.txt")"
+  [[ "$res" == *"packages/common.txt packages/unfree.txt"* ]] || fail "add --unfree: the commit line does not name both lists: $res"
+
+  uanswer "$ureads" true
+  res=$(hp remove obsidian) || fail "remove obsidian: $res"
+  unchanged "remove obsidian"
+  [[ "$res" == *"obsidian stays allowed in packages/unfree.txt"* ]] || fail "remove of an allowed unfree package: no note, got: $res"
+  ! res=$(hp remove obsidian --unfree) || fail "remove --unfree succeeded: $res"
+  [[ "$res" == *"--unfree goes with add"* ]] || fail "remove --unfree: got: $res"
+  echo "highwind-pkg: add (in order), duplicate, unknown attribute, remove, remove absent, undo on a failed switch, missing, untracked and unread lists, no closure; the opinionated set's packages refused on add, pointed at the exclude option on remove; an unfree package refused without --unfree, allowed by name in packages/unfree.txt with it (both lists undone on a failed switch)"
 ''

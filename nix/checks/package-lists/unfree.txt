@@ -1,0 +1,2 @@
+# Names nixpkgs may build though unfree (highwind.unfreeLists); the home-closure check.
+unrar   # a trailing comment is fine
