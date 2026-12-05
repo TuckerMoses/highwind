@@ -35,9 +35,11 @@ git_part=""
 # diff calls add --no-ext-diff/--no-textconv; clean/smudge filters can't be
 # disabled by flag, so the dirty check below is skipped when a repo defines any.
 sgit() {
+  # diff.ignoreSubmodules=all: the dirty check would otherwise descend into submodules, whose own
+  # repo-local config (clean filters included) the filter check below never looked at.
   git --no-optional-locks -C "$cwd" \
     -c core.fsmonitor=false -c core.hooksPath=/dev/null \
-    -c diff.external= "$@"
+    -c diff.external= -c diff.ignoreSubmodules=all "$@"
 }
 if sgit rev-parse --git-dir >/dev/null 2>&1; then
   branch=$(sgit symbolic-ref --short HEAD 2>/dev/null || sgit rev-parse --short HEAD 2>/dev/null)
@@ -51,13 +53,13 @@ if sgit rev-parse --git-dir >/dev/null 2>&1; then
     if sgit config --show-scope --includes --get-regexp '^filter\.' 2>/dev/null \
         | grep -qvE '^(global|system)[[:space:]]'; then
       git_flags="~"
-    elif ! sgit diff --quiet --no-ext-diff --no-textconv 2>/dev/null; then
+    elif ! sgit diff --quiet --no-ext-diff --no-textconv --ignore-submodules=all 2>/dev/null; then
       git_flags="!"
     fi
     if [ -n "$(sgit ls-files --others --exclude-standard 2>/dev/null)" ]; then
       git_flags="${git_flags}?"
     fi
-    if ! sgit diff --cached --quiet --no-ext-diff --no-textconv 2>/dev/null; then
+    if ! sgit diff --cached --quiet --no-ext-diff --no-textconv --ignore-submodules=all 2>/dev/null; then
       git_flags="${git_flags}+"
     fi
     ahead=$(sgit rev-list --count @{u}..HEAD 2>/dev/null || echo "")

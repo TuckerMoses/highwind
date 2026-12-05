@@ -126,7 +126,20 @@ pkgs.runCommand "check-opinionated" {
   plain=$(printf '%s' "$printed" | sed 's/\x1b\[[0-9;]*m//g')
   [ "$plain" = "probe ~/work/repo main ctx:42% Opus 5.5" ] \
     || fail "the status line printed '$plain', not 'probe ~/work/repo main ctx:42% Opus 5.5'"
-  echo "opinionated: the Claude Code status line is placed, switchable, and prints: $plain"
+  # A submodule's own repo-local config is never vetted, so its clean filter must never run:
+  # a submodule with a filter that leaves a marker, and a changed file under it.
+  export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+  sub=$HOME/work/sub; mkdir -p $sub; git -C $sub init -q -b main
+  echo a > $sub/f; git -C $sub add f; git -C $sub commit -qm f
+  git -C $HOME/work/repo -c protocol.file.allow=always submodule add -q "$sub" sub
+  git -C $HOME/work/repo commit -qm sub
+  marker=$TMPDIR/filter-ran
+  git -C $HOME/work/repo/sub config filter.evil.clean "touch $marker; cat"
+  echo '* filter=evil' > $HOME/work/repo/sub/.gitattributes
+  echo b > $HOME/work/repo/sub/f
+  jq -n --arg d "$HOME/work/repo" '{workspace: {current_dir: $d}}' | bash "$sl" > /dev/null
+  [ ! -e $marker ] || fail "the status line ran a submodule's clean filter"
+  echo "opinionated: the Claude Code status line is placed, switchable, prints: $plain; and runs no submodule's filter"
 
   hp=${fixture.config.home.path}
   for b in rg fd yazi uv btop pandoc grip; do
