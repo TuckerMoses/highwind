@@ -41,7 +41,9 @@ pkgs.runCommand "check-git-config" { } ''
   r=$TMPDIR/repo; ${git} init -q $r && cd $r
   ${git} -c user.name=t -c user.email=t@t commit -q --allow-empty -m one
   ${git} -c user.name=t -c user.email=t@t commit -q --allow-empty -m two
-  ${git} lg | grep -q two || fail "git lg does not show the log: $(${git} lg)"
+  # Captured first: `git lg | grep -q` fails under pipefail whenever grep exits before git's last write.
+  lg="$(${git} lg)" || fail "git lg failed"
+  [[ $lg == *two* ]] || fail "git lg does not show the log: $lg"
   ${git} undo && [ "$(${git} log --format=%s -1)" = one ] || fail "git undo did not move back one commit"
   echo "git-config: delta pages, histogram diffs, lg/recent/undo work, no identity placed, ~/.gitconfig wins, no extra git"
   touch $out
