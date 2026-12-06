@@ -2,7 +2,9 @@
 # Three commands for changing this machine without being at it:
 #
 #   safe-switch   build and activate a change; it is undone automatically
-#                 unless `safe-confirm` is run from a NEW login in time.
+#                 unless `safe-confirm` is run from a NEW login in time. A change
+#                 that leaves the way in untouched (see "The way in" below) is
+#                 confirmed by safe-switch itself, after a self-test.
 #   trial-boot    for changes that need a reboot (kernel, drivers, boot
 #                 settings): boot the new system once, with the old one still
 #                 the default; it reboots back unless confirmed.
@@ -27,10 +29,78 @@ let
   ++ lib.optional config.lifeline.tailscale.enable "tailscaled.service"
   ++ [ "NetworkManager.service" ];
 
+  # ── The way in ──────────────────────────────────────────────────────
+  # Everything a new SSH login from another machine depends on, one line each, written to
+  # /etc/safe-rebuild/access. Two systems with the same file reach the network, the firewall,
+  # sshd, PAM and the user's account through identical store paths, so a switch between them
+  # cannot lock anyone out, and needs no login to prove it. Anything else needs that login.
+  # The kernel is not listed: safe-switch refuses a kernel change (trial-boot always asks).
+  user = config.lifeline.user;
+  unitPath =
+    name: if config.systemd.units ? ${name} then toString config.systemd.units.${name}.unit else "-";
+  etcPath =
+    name:
+    let
+      e = config.environment.etc.${name} or null;
+    in
+    if e != null && e.enable then toString e.source else "-";
+  accessUnits = [
+    "sshd.service"
+    "firewall.service"
+    "nftables.service"
+    "NetworkManager.service"
+    "systemd-networkd.service"
+    "tailscaled.service"
+    "tailscaled-set.service"
+    "tailscaled-autoconnect.service"
+  ];
+  accessEtc = [
+    "ssh/sshd_config"
+    "ssh/authorized_keys.d/${user}"
+    "pam.d/sshd"
+    "pam.d/other"
+    "nsswitch.conf"
+    "NetworkManager/NetworkManager.conf"
+  ];
+  account =
+    let
+      u = config.users.users.${user};
+    in
+    builtins.toJSON {
+      inherit (u)
+        uid
+        group
+        home
+        isNormalUser
+        extraGroups
+        ;
+      shell = toString u.shell;
+    };
+  netSysctl = builtins.toJSON (
+    lib.filterAttrs (n: _: lib.hasPrefix "net." n) config.boot.kernel.sysctl
+  );
+  accessManifest = pkgs.writeText "safe-rebuild-access" (
+    lib.concatLines (
+      map (n: "unit:${n}\t${unitPath n}") accessUnits
+      ++ map (n: "etc:${n}\t${etcPath n}") accessEtc
+      ++ [
+        "systemd\t${toString config.systemd.package}"
+        "tailscale\t${
+          if config.services.tailscale.enable then toString config.services.tailscale.package else "-"
+        }"
+        "account:${user}\t${account}"
+        "sysctl:net\t${netSysctl}"
+      ]
+    )
+  );
+
   runtimeInputs = [
     config.nix.package
+    config.programs.ssh.package
+    pkgs.jq
     config.systemd.package
     pkgs.coreutils
+    pkgs.diffutils
     pkgs.gawk
     pkgs.gnugrep
     pkgs.gnused
@@ -76,6 +146,25 @@ let
         return 0
       fi
       return 1
+    }
+
+    # True when two systems reach the way in through the same store paths. A system built
+    # before the manifest existed has none, and counts as changed.
+    access_unchanged() {
+      local a b
+      a="$(readlink -f "$1/etc/safe-rebuild/access" 2>/dev/null || true)"
+      b="$(readlink -f "$2/etc/safe-rebuild/access" 2>/dev/null || true)"
+      [[ -n $a && -e $a && $a == "$b" ]]
+    }
+
+    # The lines of the manifest that differ, by name.
+    access_changes() {
+      local a="$1/etc/safe-rebuild/access" b="$2/etc/safe-rebuild/access"
+      if [[ ! -e $a ]]; then
+        echo "  (the running system predates this check)"
+        return 0
+      fi
+      diff "$a" "$b" | sed -n 's/^> \([^\t]*\)\t.*/  \1/p' | sort -u || true
     }
   '';
 
@@ -124,6 +213,38 @@ let
     '';
   };
 
+  # What safe-switch checks after activating a change that leaves the way in untouched,
+  # before keeping it: the ways in are running, sshd accepts its config and answers on every
+  # port, and Tailscale (where on) is connected. It cannot see the network from outside; the
+  # manifest is what says nothing on that path moved.
+  access-self-test = pkgs.writeShellApplication {
+    name = "access-self-test";
+    inherit runtimeInputs;
+    text = ''
+      sleep 3
+      units=(${lib.concatStringsSep " " watchedUnits})
+      for unit in "''${units[@]}"; do
+        systemctl is-active --quiet "$unit" || { echo "$unit is not running"; exit 1; }
+      done
+      sshd -t -f /etc/ssh/sshd_config || { echo "sshd rejects its config"; exit 1; }
+      # A key exchange on every port, not just an open socket.
+      ports=(${lib.concatMapStringsSep " " toString config.services.openssh.ports})
+      for port in "''${ports[@]}"; do
+        ssh-keyscan -T 5 -p "$port" 127.0.0.1 2>/dev/null | grep -q . \
+          || { echo "sshd does not answer on port $port"; exit 1; }
+      done
+      ${lib.optionalString config.lifeline.tailscale.enable ''
+        st=""
+        for _ in 1 2 3 4 5 6; do
+          st="$(timeout 10 ${config.services.tailscale.package}/bin/tailscale status --json 2>/dev/null | jq -r '.BackendState // "unknown"' || true)"
+          [[ $st != Running ]] || break
+          sleep 5
+        done
+        [[ $st == Running ]] || { echo "tailscale state is $st"; exit 1; }
+      ''}
+    '';
+  };
+
   # Root half of safe-switch.
   safe-activate = pkgs.writeShellApplication {
     name = "safe-activate";
@@ -132,6 +253,7 @@ let
       ${common}
       new="$1"
       minutes="$2"
+      manual="''${3:-0}"
       [[ $EUID -eq 0 ]] || die "must run as root"
       mkdir -p "$STATE"
       [[ ! -e $STATE/pending ]] || die "a change is already waiting: run safe-confirm, or wait for its rollback"
@@ -161,11 +283,36 @@ let
 
       echo "Activating. Rollback is armed for $minutes minutes."
       # Runs as its own unit so it finishes even if this SSH session drops.
+      activated=1
       systemd-run --quiet --collect --wait --unit=safe-activate \
         "$new/bin/switch-to-configuration" test \
-        || echo "warning: activation reported errors (see: journalctl -u safe-activate)"
+        || { activated=0; echo "warning: activation reported errors (see: journalctl -u safe-activate)"; }
+
+      # A change that leaves the way in untouched is kept without a new login, once the
+      # self-test passes. Anything short of that falls through to the manual confirm.
+      reason=""
+      if [[ $manual -eq 1 ]]; then
+        reason="asked for with --manual"
+      elif ${lib.boolToString (!autoConfirm)}; then
+        reason="safeRebuild.autoConfirm is off"
+      elif ! access_unchanged "$old" "$new"; then
+        reason="it changes the way in:"$'\n'"$(access_changes "$old" "$new")"
+      elif [[ $activated -eq 0 ]]; then
+        reason="activation reported errors"
+      elif ! self_test="$(${access-self-test}/bin/access-self-test 2>&1)"; then
+        reason="the self-test failed: $self_test"
+      fi
+      if [[ -z $reason ]]; then
+        echo "The way in is unchanged and the self-test passed: confirming."
+        if ! ${safe-confirm}/bin/safe-confirm --force; then
+          echo "Keeping it failed (above). Open a NEW ssh session and run:  safe-confirm"
+          exit 1
+        fi
+        exit 0
+      fi
 
       echo
+      echo "This change needs a new login to keep: $reason"
       echo "Now open a NEW ssh session and run:  safe-confirm"
       echo "If you cannot get in, do nothing: it rolls back by itself in $minutes minutes."
     '';
@@ -176,15 +323,20 @@ let
     inherit runtimeInputs;
     text = ''
       ${common}
+      manual=0
+      if [[ "''${1:-}" == --manual ]]; then
+        manual=1
+        shift
+      fi
       minutes="''${1:-5}"
       if ! [[ $minutes =~ ^[1-9][0-9]?$ ]] || (( minutes > 30 )); then
-        die "usage: safe-switch [minutes 1-30]"
+        die "usage: safe-switch [--manual] [minutes 1-30]"
       fi
       new="$(build_system)"
       if needs_reboot "$new"; then
         die "this change touches the kernel, initrd, kernel modules, firmware, kernel parameters or fstab, which only a reboot applies. Use: trial-boot"
       fi
-      exec sudo ${safe-activate}/bin/safe-activate "$new" "$minutes"
+      exec sudo ${safe-activate}/bin/safe-activate "$new" "$minutes" "$manual"
     '';
   };
 
@@ -358,6 +510,7 @@ let
   };
 
   trialMinutes = config.safeRebuild.trialMinutes;
+  autoConfirm = config.safeRebuild.autoConfirm;
   graceMinutes = config.safeRebuild.graceMinutes;
 in
 {
@@ -366,6 +519,11 @@ in
     default = 3;
     description = "After an automatic rollback, how long to wait for a new login before rebooting.";
   };
+  options.safeRebuild.autoConfirm = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = "Let safe-switch keep a change by itself when the way in (/etc/safe-rebuild/access) is unchanged and its self-test passes. Off: every change waits for safe-confirm from a new login.";
+  };
   options.safeRebuild.trialMinutes = lib.mkOption {
     type = lib.types.ints.positive;
     default = 10;
@@ -373,6 +531,8 @@ in
   };
 
   config = {
+    environment.etc."safe-rebuild/access".source = accessManifest;
+
     environment.systemPackages = [
       safe-switch
       safe-confirm
