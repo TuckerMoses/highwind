@@ -6,6 +6,13 @@ All notable changes to highwind.
 
 Work not yet in a pull request lives in the repository's issues.
 
+### Fixed (herdr-summarizer: session names that stopped at the first task)
+- A session's name is also reconsidered after every three of the owner's messages (or half as many as the last check counted, when that is more), not only at conversation-token checkpoints: a session where the owner writes little and the agent works through tools kept the name from its first three messages (2.3k tokens) with the next check due at 10k
+- The naming call is shown the places the session's tools worked in (repos, else folders, from file paths and `cd` targets, most used first), and may name an umbrella over several related tasks (rule 2(c)) instead of the first task or the latest
+- Names are worked out by Sonnet (`IDENTITY_MODEL`); on such a session Haiku kept the first task's name or took the latest's in most trials, Sonnet named the umbrella in every one
+- A name cut to fit no longer ends in a stray `&` or `+`
+- Check `scripts`: when a name is due, and how places are counted and collapsed
+
 ### Added (herdr-summarizer as an option)
 - Home Manager option `highwind.herdrSummarizer.enable` (off by default; it calls a model through `claude -p`): each switch `herdr plugin link`s the summarizer plugin the module already places, like the pinned plugins, so a closure that turns it on gets pane descriptions, the sidebar's `$summary`/`$heat`/`$stale` and the `prefix+a` descriptions on every machine instead of only where `install.sh` was run. Turning it off does not unlink it
 - Check `home-closure`: the summarizer is linked only with the option on, with or without `highwind.herdrPlugins.enable`
