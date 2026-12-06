@@ -129,6 +129,51 @@ checkLib.mkCheck "scripts" { path = [ pkgs.diffutils ]; } ''
   done
   echo "herdr-summarize: PATH's herdr wins over the fixed list, the fixed list is the fallback, relative entries are skipped; the packages fall back to the build's herdr"
 
+  # ── herdr-summarize: when a name is reconsidered, and what it is shown ───
+  # identity_due: token checkpoints, and owner messages (3, then half as many as the last check
+  # counted). read_transcript's places: file tools' paths and cd targets, counted once a call,
+  # collapsed to their jj or git repo, else to two directories under the home.
+  id="$t/identity"
+  mkdir -p "$id/repo-git/.git" "$id/repo-jj/.jj" "$id/repo-jj/src" "$HOME/proj/sub/deep"
+  cat > "$id/transcript.jsonl" <<EOF
+  {"type": "user", "message": {"content": "set up the nightly job"}}
+  {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read", "input": {"file_path": "$id/repo-git/a.txt"}}]}}
+  {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Edit", "input": {"file_path": "$id/repo-git/b/c.txt"}}]}}
+  {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "cd $id/repo-jj/src && jj st; cd ~/proj/sub/deep"}}]}}
+  {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Grep", "input": {"path": "relative/only", "pattern": "x"}}]}}
+  {"type": "assistant", "message": {"content": [{"type": "text", "text": "done"}]}}
+  EOF
+  res=$(cd "$id" && ${pkgs.python3}/bin/python3 -c '
+  import json, runpy, sys
+  g = runpy.run_path(sys.argv[1], run_name="identity_test")
+  due = g["identity_due"]
+  named = {"purpose": "p", "identity_tokens": 2274, "identity_owner": 3}
+  cases = [
+      ("unnamed", {}, 10, 1),
+      ("no new owner message", named, 50000, 3),
+      ("2 new owner messages, under 10k tokens", named, 3734, 5),
+      ("3 new owner messages", named, 3734, 6),
+      ("10k tokens, 1 new owner message", named, 10000, 4),
+      ("after 20, 9 new is under half", {"purpose": "p", "identity_tokens": 10, "identity_owner": 20}, 20, 29),
+      ("after 20, 10 new is half", {"purpose": "p", "identity_tokens": 10, "identity_owner": 20}, 20, 30),
+      ("retry window", dict(named, identity_tried=1000), 50000, 9),
+  ]
+  print(json.dumps({c[0]: due(c[1], c[2], c[3], 1000 + 60) for c in cases}))
+  turns, links, pairs, drives, places = g["read_transcript"](sys.argv[2])
+  print(json.dumps(places, sort_keys=True))
+  print(len(turns))
+  print(g["name_words"]("desk vault & alerts", 13))' ${../../herdr/.local/bin/herdr-summarize} "$id/transcript.jsonl" 2>&1) \
+    || fail "herdr-summarize identity test could not run: $res"
+  want_due='{"unnamed": true, "no new owner message": false, "2 new owner messages, under 10k tokens": false, "3 new owner messages": true, "10k tokens, 1 new owner message": true, "after 20, 9 new is under half": false, "after 20, 10 new is half": true, "retry window": false}'
+  [ "$(sed -n 1p <<<"$res")" = "$want_due" ] || fail "identity_due: got $(sed -n 1p <<<"$res"), expected $want_due"
+  case "$id" in "$HOME"/*) shown="~''${id#"$HOME"}" ;; *) shown="$id" ;; esac
+  want_places=$(${pkgs.python3}/bin/python3 -c 'import json, sys; s = sys.argv[1]
+  print(json.dumps({s + "/repo-git": 2, s + "/repo-jj": 1, "~/proj/sub": 1}, sort_keys=True))' "$shown")
+  [ "$(sed -n 2p <<<"$res")" = "$want_places" ] || fail "places: got $(sed -n 2p <<<"$res"), expected $want_places"
+  [ "$(sed -n 3p <<<"$res")" = 2 ] || fail "read_transcript: tool calls changed the prose turns (got $(sed -n 3p <<<"$res"), expected 2)"
+  [ "$(sed -n 4p <<<"$res")" = "desk vault" ] || fail "name_words: a cut name kept its trailing symbol (got '$(sed -n 4p <<<"$res")')"
+  echo "herdr-summarize identity: due on token checkpoints and owner-message steps, not without a new owner message or in the retry window; places collapse to repos and two levels under the home; a cut name drops a trailing symbol"
+
   # ── herdr-plugins ────────────────────────────────────────────────────────
   res=$("$bin/herdr-plugins" help 2>&1) || fail "herdr-plugins help exited non-zero: $res"
   grep -qF 'Pins are read from ${d.scripts.highwindDir}/bootstrap.sh' <<<"$res" \
