@@ -6,6 +6,11 @@ All notable changes to highwind.
 
 Work not yet in a pull request lives in the repository's issues.
 
+### Added (safe-switch keeps changes that cannot lock anyone out)
+- Each NixOS system writes `/etc/safe-rebuild/access`, the store paths and values a new SSH login from another machine goes through (sshd, firewall, NetworkManager, networkd and Tailscale units; `sshd_config`, authorized keys, sshd's PAM stack, `nsswitch.conf`; systemd and Tailscale; the lifeline user's account; `net.*` sysctls)
+- `safe-switch` compares that file between the running system and the new one. Unchanged: after a self-test (the ways in running, `sshd -t`, a key exchange on every SSH port, Tailscale connected) it keeps the change itself, with no new login. Changed: it names the lines that moved and waits for `safe-confirm` as before. `safe-switch --manual` always waits; option `safeRebuild.autoConfirm` (on) turns it off for a host. `trial-boot` is unchanged
+- Check `safe-rebuild-access` (4 harmless changes must leave the file alone, 12 risky ones must move it) and VM test `vm-safe-switch` (kept by itself, `--manual`, a change to sshd waiting and naming what moved)
+
 ### Added (herdr-summarizer as an option)
 - Home Manager option `highwind.herdrSummarizer.enable` (off by default; it calls a model through `claude -p`): each switch `herdr plugin link`s the summarizer plugin the module already places, like the pinned plugins, so a closure that turns it on gets pane descriptions, the sidebar's `$summary`/`$heat`/`$stale` and the `prefix+a` descriptions on every machine instead of only where `install.sh` was run. Turning it off does not unlink it
 - Check `home-closure`: the summarizer is linked only with the option on, with or without `highwind.herdrPlugins.enable`

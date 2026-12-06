@@ -87,7 +87,7 @@ an SSH login from depending on `.zshrc`.
 together: `highwind.users.<name> = { linkMode; checkout; }` runs the same module inside the system's
 Home Manager. A user who changed only their part would be put back to the system's copy at the next boot,
 so the two are not mixed for one user. Every host imports it, empty by default; only the VM test
-`vm-home` names users. `vm-switch` tests the standalone route (switch, reload, reboot, rollback, logins in
+`vm-home` names users. `vm-safe-switch` tests safe-switch keeping a change by itself and waiting for one that touches the way in. `vm-switch` tests the standalone route (switch, reload, reboot, rollback, logins in
 bash). How the module works: the "Nix" section of the top-level `README.md`, and `test/README.md`.
 
 ## Changing a machine over SSH
@@ -96,11 +96,25 @@ Edit the checkout on the machine (`lifeline.flakeDir`, for example `~/machinery`
 
 | Command | Use it for | If you do nothing |
 |---|---|---|
-| `safe-switch` | Ordinary changes (packages, services, settings) | Undone after 5 minutes; if nobody can log in after that, it reboots into the last confirmed system |
+| `safe-switch` | Ordinary changes (packages, services, settings). A change that leaves the way in untouched is kept by itself (below); `--manual` makes it wait for `safe-confirm` anyway | Undone after 5 minutes; if nobody can log in after that, it reboots into the last confirmed system |
 | `trial-boot` | Changes that need a reboot (kernel, drivers, boot settings). `safe-switch` refuses and tells you when | Reboots back into the old system after 10 minutes |
 | `safe-confirm` | Keeping either kind of change. Run it from a **new** SSH session: that login is the proof you can still get in. A Tailscale SSH login proves only the Tailscale path; when the change touched sshd or the firewall, confirm from `ssh -p 2222 myhost` | |
 | `host-check` | Checking the machine is healthy and reachable. Run it after every change | |
 | `host-vm` | Trying a change before `safe-switch`: this host's own system, booted as a VM, with `host-check` run inside. Changes nothing on the running system | |
+
+**Which changes keep themselves.** Each system writes `/etc/safe-rebuild/access`: one line for each
+thing a new SSH login from another machine goes through (the units of sshd, the firewall, NetworkManager,
+networkd and Tailscale; `sshd_config`, the user's authorized keys, sshd's PAM stack, `nsswitch.conf` and
+NetworkManager's config; systemd and Tailscale themselves; the lifeline user's account; every `net.*`
+sysctl), each as the store path or value it resolves to. When the running system and the new one have
+the same file, nothing on that path moved, so a lockout cannot come from this change: `safe-switch`
+activates it, checks that sshd, NetworkManager and Tailscale run, that `sshd -t` passes and sshd
+completes a key exchange on each port, and that Tailscale is connected, then keeps it with no new login.
+When the file differs, it lists the lines that moved and waits for `safe-confirm` as before. The kernel is
+not on the list because `safe-switch` refuses a kernel change; `trial-boot` always waits.
+`safeRebuild.autoConfirm = false` turns this off for a host. The check `safe-rebuild-access` holds the
+list to account (each risky change must move the file, each harmless one must not), and the VM test
+`vm-safe-switch` runs both outcomes and `--manual`.
 
 Rules while away from the machine:
 

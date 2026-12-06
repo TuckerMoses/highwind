@@ -302,7 +302,9 @@ Rules for any session working on a host built on these modules, and above all on
 - **Never activate a config directly.** No `nixos-rebuild switch|boot|test`, with or without sudo.
   Use `safe-switch`, or `trial-boot` when it says the change needs a reboot.
 - **Never run `safe-confirm` yourself.** It is the owner's proof, from a new SSH login, that the
-  machine is still reachable. Stop after `safe-switch` or `trial-boot` and tell the user to confirm.
+  machine is still reachable. `safe-switch` keeps a change by itself only when the way in is unchanged
+  (`nixos/README.md`, "Which changes keep themselves"); when it says the change needs a new login, or
+  after `trial-boot`, stop and tell the user to confirm.
 - **Never run `nix flake update`.** It moves the kernel and Tailscale together. The one exception is the
   weekly workflow `.github/workflows/flake-bump.yml`, which runs it on GitHub's runners, never on a host,
   and only opens a pull request; it is never run by hand or by a session.
