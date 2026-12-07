@@ -6,6 +6,11 @@ All notable changes to highwind.
 
 Work not yet in a pull request lives in the repository's issues.
 
+### Added (opinionated set: a Claude Code status line)
+- `highwind.opinionated.claude.statusLine.enable` (on with the set) places `~/.claude/statusline-command.sh`: herdr agent name, folder, git state, context use and model. Only the script: the `statusLine` entry belongs to `~/.claude/settings.json`, which Claude Code rewrites; `docs/machine-closures.md` gives the line to add
+- The script never descends into submodules (`diff.ignoreSubmodules=all`), so a submodule's repo-local clean filter is not run
+- Check `opinionated`: places it, switches it off, runs it on a sample input in a git repo and with a submodule whose clean filter leaves a marker
+
 ### Added (safe-switch keeps changes that cannot lock anyone out)
 - Each NixOS system writes `/etc/safe-rebuild/access`, the store paths and values a new SSH login from another machine goes through (sshd, firewall, NetworkManager, networkd and Tailscale units; `sshd_config`, authorized keys, sshd's PAM stack, `nsswitch.conf`; systemd and Tailscale; the lifeline user's account; `net.*` sysctls)
 - `safe-switch` compares that file between the running system and the new one. Unchanged: after a self-test (the ways in running, `sshd -t`, a key exchange on every SSH port, Tailscale connected) it keeps the change itself, with no new login. Changed: it names the lines that moved and waits for `safe-confirm` as before. `safe-switch --manual` always waits; option `safeRebuild.autoConfirm` (on) turns it off for a host. `trial-boot` is unchanged
