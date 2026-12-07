@@ -174,6 +174,56 @@ checkLib.mkCheck "scripts" { path = [ pkgs.diffutils ]; } ''
   [ "$(sed -n 4p <<<"$res")" = "desk vault" ] || fail "name_words: a cut name kept its trailing symbol (got '$(sed -n 4p <<<"$res")')"
   echo "herdr-summarize identity: due on token checkpoints and owner-message steps, not without a new owner message or in the retry window; places collapse to repos and two levels under the home; a cut name drops a trailing symbol"
 
+  # ── herdr-summarize: herdr agent names ───────────────────────────────────
+  # name_agents gives every Claude agent a herdr name through `herdr agent rename` (a fake herdr
+  # records the calls and refuses the name "taken"): a name it did not set is kept, an unnamed
+  # agent gets its directory's name (numbered when taken), a cleared name is set again, a
+  # placeholder becomes the identity's short name once, and the label leads with the name.
+  an="$t/agent-names"
+  mkdir -p "$an"
+  cat > "$an/herdr" <<EOF
+  #!${pkgs.runtimeShell}
+  printf '%s\n' "\$*" >> "$an/calls"
+  case "\$*" in *" taken") echo "name taken" >&2; exit 1 ;; esac
+  echo '{}'
+  EOF
+  chmod +x "$an/herdr"
+  res=$(HERDR_SUMMARIZER_HERDR="$an/herdr" HERDR_SUMMARIZER_STATE="$an/state" ${pkgs.python3}/bin/python3 -c '
+  import json, runpy, sys
+  g = runpy.run_path(sys.argv[1], run_name="names_test")
+  c = lambda pane, sess, **kw: dict({"agent": "claude", "pane_id": pane, "agent_session": {"value": sess}}, **kw)
+  agents = [
+      c("w1:p1", "s1"),                              # unnamed, in ~/src/highwind
+      c("w1:p2", "s2", name="reviewer"),             # started as "reviewer"
+      c("w1:p3", "s3"),                              # unnamed, also in a highwind directory
+      c("w1:p4", "s4"),                              # named "backend" before; herdr cleared it
+      c("w1:p5", "s5", name="notes"),                # placeholder, and now it has an identity
+      c("w1:p6", "s6"),                              # its directory name is refused by herdr
+      {"agent": "codex", "pane_id": "w1:p7", "agent_session": {"value": "s7"}},
+      c("w1:p8", "s8", name="tidy"),                 # named by the summarizer, identity since: fixed
+  ]
+  state = {"sessions": {
+      "s4": {"agent_name": "backend", "agent_named": "identity", "state": "fixing tests", "short": "api"},
+      "s5": {"agent_name": "notes", "agent_named": "placeholder", "purpose": "p", "short": "Desk vault"},
+      "s8": {"agent_name": "tidy", "agent_named": "identity", "purpose": "p", "short": "Something else"},
+  }, "names": {}, "tabs": {}, "workspaces": {}}
+  cwds = {"w1:p1": "/home/a/src/highwind", "w1:p3": "/tmp/x/highwind/", "w1:p6": "/srv/taken"}
+  renamed = g["name_agents"](state, agents, cwds)
+  ss = state["sessions"]
+  print(json.dumps({k: [ss[k].get("agent_name"), ss[k].get("agent_named")] for k in sorted(ss)}))
+  print(" ".join(renamed))
+  print(ss["s4"]["line"])
+  print(g["agent_slug"]("9 Aios: Orch!!"), g["agent_slug"]("x" * 40), g["agent_slug"]("--"))' \
+    ${../../herdr/.local/bin/herdr-summarize} 2>"$an/log") || fail "herdr-summarize agent-name test could not run: $res $(cat "$an/log")"
+  want='{"s1": ["highwind", "placeholder"], "s2": ["reviewer", "herdr"], "s3": ["highwind-2", "placeholder"], "s4": ["backend", "identity"], "s5": ["desk-vault", "identity"], "s6": [null, null], "s8": ["tidy", "identity"]}'
+  [ "$(sed -n 1p <<<"$res")" = "$want" ] || fail "name_agents: got $(sed -n 1p <<<"$res"), expected $want"
+  [ "$(sed -n 2p <<<"$res")" = "w1:p1 w1:p3 w1:p4 w1:p5" ] || fail "name_agents: renamed $(sed -n 2p <<<"$res"), expected w1:p1 w1:p3 w1:p4 w1:p5"
+  want_calls=$(printf '%s\n' "agent rename w1:p1 highwind" "agent rename w1:p3 highwind-2" "agent rename w1:p4 backend" "agent rename w1:p5 desk-vault" "agent rename w1:p6 taken")
+  [ "$(cat "$an/calls")" = "$want_calls" ] || fail "name_agents: herdr was called with $(cat "$an/calls"), expected $want_calls"
+  [ "$(sed -n 3p <<<"$res")" = "backend: fixing tests" ] || fail "compose_line: the label does not lead with the agent name (got '$(sed -n 3p <<<"$res")')"
+  [ "$(sed -n 4p <<<"$res")" = "aios-orch $(printf 'x%.0s' $(seq 32)) " ] || fail "agent_slug: got '$(sed -n 4p <<<"$res")'"
+  echo "herdr-summarize agent names: unnamed agents get their directory's name (numbered when taken), a given name is kept, a cleared one is set again, a placeholder becomes the identity's name once, a refused rename stores nothing, and the label leads with the name"
+
   # ── herdr-plugins ────────────────────────────────────────────────────────
   res=$("$bin/herdr-plugins" help 2>&1) || fail "herdr-plugins help exited non-zero: $res"
   grep -qF 'Pins are read from ${d.scripts.highwindDir}/bootstrap.sh' <<<"$res" \
