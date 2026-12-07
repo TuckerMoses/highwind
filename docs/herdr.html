@@ -86,7 +86,7 @@ footer { font-size: 13px; color: var(--muted); }
     <p>Everything this repo changes or adds on top of stock herdr: the sidebar, the recent-sessions picker, the summarizer plugin, key bindings and the other plugins. Open it with <code>open ~/highwind/docs/herdr.html</code>.</p>
     <p class="muted">The terminal figures are drawn from the real layout with made-up sessions. They are not captures, so nothing from a real session is stored here.</p>
     <nav>
-      <a href="#files">Files</a><a href="#sidebar">Sidebar</a><a href="#names">Session names</a><a href="#tabs">Tab names</a><a href="#picker">Picker</a><a href="#status">Statuses and dots</a>
+      <a href="#files">Files</a><a href="#sidebar">Sidebar</a><a href="#names">Session names</a><a href="#agent-names">Agent names</a><a href="#tabs">Tab names</a><a href="#picker">Picker</a><a href="#status">Statuses and dots</a>
       <a href="#updates">How updates happen</a><a href="#keys">Keys</a><a href="#plugins">Plugins</a>
       <a href="#install">Install and check</a><a href="#sandbox">Sandbox</a><a href="#trouble">Troubleshooting</a><a href="#limits">Limits</a>
     </nav>
@@ -152,7 +152,7 @@ footer { font-size: 13px; color: var(--muted); }
     <h2>Session names</h2>
     <p>Each session has a fixed identity, separate from what it is doing at the moment.</p>
     <ul class="plain">
-      <li><b>Three parts:</b> a <em>short</em> name that leads its label (<code>aios orch: awaiting review</code>), a <em>topic</em> of two or three words that names its tab, and a one-sentence <em>purpose</em> shown under the header in the picker preview.</li>
+      <li><b>Three parts:</b> a <em>short</em> name that leads its label (<code>aios orch: awaiting review</code>) and becomes its agent name (see Agent names), a <em>topic</em> of two or three words that names its tab, and a one-sentence <em>purpose</em> shown under the header in the picker preview.</li>
       <li><b>Where it comes from:</b> the opening prompt, your messages spread evenly across the session's whole life plus the newest few shown separately, the places the session's tools worked in (the repos, or else the folders, its file tools and <code>cd</code>s named, most used first), and names it already has: the agent name it was started under and a tab name you typed. The places matter when your messages are short ("yep", "go ahead") and the work is in the tool calls. The terminal title is not used; Claude Code sets it from the current topic. Names are worked out by Sonnet: the calls are rare, and Haiku kept a first task's name, or took the latest task's, where Sonnet named what they share.</li>
       <li><b>Orchestrators:</b> a session that started or instructed three or more agents is named as their orchestrator. That is counted from the commands it ran, not judged by the model. Starting an agent or two along the way does not count.</li>
       <li><b>What cannot change it:</b> a detour or a delegated side task. Asking the top-level session to start a research agent shows up after the colon as what it is doing, not as a new name.</li>
@@ -161,6 +161,17 @@ footer { font-size: 13px; color: var(--muted); }
       <li><b>Telling sessions apart:</b> no two open sessions get the same short name or topic. The model is asked to pick distinct names, and the script checks: a clash is resolved by leading with the session's agent name, or failing that a number. A session keeps a name it already had, so a newer session never pushes an older one off it.</li>
       <li><b>Spaces:</b> a space's summary is built from its sessions' topics and purposes, so it does not follow their activity either.</li>
       <li><b>Limits per pass:</b> at most three sessions are named in one pass, and a failed attempt waits 15 minutes. Until a session has a name, its label leads with its agent name or the first words of its opening prompt.</li>
+    </ul>
+  </section>
+
+  <section id="agent-names">
+    <h2>Agent names</h2>
+    <p>Every Claude agent gets a herdr agent name, and its sidebar label leads with that name, so the name you read in the sidebar is the one <code>herdr agent prompt &lt;name&gt;</code> takes. herdr itself names only agents started with <code>herdr agent start &lt;name&gt;</code>.</p>
+    <ul class="plain">
+      <li><b>A name it already has is kept.</b> An agent started under a name, or one you or an orchestrator renamed, keeps that name for good, and the label leads with it as it is.</li>
+      <li><b>An unnamed agent</b> first gets its directory's name (<code>highwind</code>, then <code>highwind-2</code> for a second agent there), then, once its session has a short name, that name in herdr's form (<code>aios orch</code> becomes <code>aios-orch</code>). It is renamed that one time only, so a name you have pasted somewhere keeps working.</li>
+      <li><b>Cleared names come back.</b> herdr clears a name when the agent exits or is replaced; while the session is the same, the next pass sets the same name again.</li>
+      <li><b>Off switch:</b> set <code>HERDR_SUMMARIZER_NO_NAMES</code> in herdr's environment. Labels then lead with the session's short name, as before.</li>
     </ul>
   </section>
 
