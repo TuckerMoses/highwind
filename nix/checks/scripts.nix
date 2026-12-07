@@ -193,7 +193,7 @@ checkLib.mkCheck "scripts" { path = [ pkgs.diffutils ]; } ''
   g = runpy.run_path(sys.argv[1], run_name="names_test")
   c = lambda pane, sess, **kw: dict({"agent": "claude", "pane_id": pane, "agent_session": {"value": sess}}, **kw)
   agents = [
-      c("w1:p1", "s1"),                              # unnamed, in ~/src/highwind
+      c("w1:p1", "s1"),                              # unnamed, in /srv/work/highwind
       c("w1:p2", "s2", name="reviewer"),             # started as "reviewer"
       c("w1:p3", "s3"),                              # unnamed, also in a highwind directory
       c("w1:p4", "s4"),                              # named "backend" before; herdr cleared it
@@ -207,7 +207,7 @@ checkLib.mkCheck "scripts" { path = [ pkgs.diffutils ]; } ''
       "s5": {"agent_name": "notes", "agent_named": "placeholder", "purpose": "p", "short": "Desk vault"},
       "s8": {"agent_name": "tidy", "agent_named": "identity", "purpose": "p", "short": "Something else"},
   }, "names": {}, "tabs": {}, "workspaces": {}}
-  cwds = {"w1:p1": "/home/a/src/highwind", "w1:p3": "/tmp/x/highwind/", "w1:p6": "/srv/taken"}
+  cwds = {"w1:p1": "/srv/work/highwind", "w1:p3": "/tmp/x/highwind/", "w1:p6": "/srv/taken"}
   renamed = g["name_agents"](state, agents, cwds)
   ss = state["sessions"]
   print(json.dumps({k: [ss[k].get("agent_name"), ss[k].get("agent_named")] for k in sorted(ss)}))
