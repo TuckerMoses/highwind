@@ -30,7 +30,7 @@ highwind/
 ├── test/suite.sh, test/lib/vm.sh    # Test suite + QEMU harness (not stowed, not run by bootstrap)
 ├── atuin/.config/atuin/config.toml  # Shell history config
 ├── ghostty/.config/ghostty/config   # Terminal emulator config
-├── herdr/.config/herdr/             # Herdr config, plugin configs, .local/bin/herdr-{summarize,recent,plugins,login-warning}
+├── herdr/.config/herdr/             # Herdr config, plugin configs, .local/bin/herdr-{summarize,recent,plugins,login-warning,move}
 ├── herdr-summarizer/                # Opt-in herdr plugin (not stowed)
 ├── nvim/.config/nvim/               # Neovim config with Claude Code sync
 ├── starship/.config/starship.toml   # Prompt engine config
@@ -64,7 +64,7 @@ To add a new tool's config:
 | **ghostty** | `.config/ghostty/config` | Ghostty terminal emulator (Catppuccin Mocha theme, JetBrains Mono NF) |
 | **nvim** | `.config/nvim/` | Neovim with Claude Code sync (auto-reload, diffview.nvim, claudecode.nvim) |
 | **starship** | `.config/starship.toml` | Starship cross-shell prompt (minimal single-line, language detection) |
-| **herdr** | `.config/herdr/config.toml`, `.config/herdr/plugins/config/cloudmanic.herdr-plus/` (its settings and generic quick actions; project templates and worktree layouts come from the machine closure), `.local/bin/herdr-{summarize,recent,plugins,login-warning}` | Herdr terminal workspace manager (tmux-style keys, vim-herdr-navigation, sounds, pane descriptions + `prefix+a` recent-sessions picker, tab-bar ZOOM pill and Claude login-expiry warning, tuicr diff review popup `prefix+alt+r`; plugins herdr-plus and herdr-fingers (trial)). Every plugin is pinned with `--ref` in `bootstrap.sh`; the user moves pins with `herdr-plugins update` (agents never do: see Rules for AI Assistants; reading `review` output: `herdr-plugins help`) — stowed with `--no-folding` |
+| **herdr** | `.config/herdr/config.toml`, `.config/herdr/plugins/config/cloudmanic.herdr-plus/` (its settings and generic quick actions; project templates and worktree layouts come from the machine closure), `.local/bin/herdr-{summarize,recent,plugins,login-warning,move}` | Herdr terminal workspace manager (tmux-style keys, vim-herdr-navigation, sounds, pane descriptions + `prefix+a` recent-sessions picker, `herdr-move` pane moves `prefix+!`/`m`/`M` and tab reordering `prefix+<`/`>`, tab-bar ZOOM pill and Claude login-expiry warning, tuicr diff review popup `prefix+alt+r`; plugins herdr-plus and herdr-fingers (trial)). Every plugin is pinned with `--ref` in `bootstrap.sh`; the user moves pins with `herdr-plugins update` (agents never do: see Rules for AI Assistants; reading `review` output: `herdr-plugins help`) — stowed with `--no-folding` |
 | **herdr-summarizer** | *(not stowed)* `install.sh`, `plugin/` | Opt-in herdr plugin: on agent turn-end, agent-detected, pane-moved and pane-focused events it runs `herdr-summarize` (labels, status, stale reviews, descriptions). No timer. On the Nix route `highwind.herdrSummarizer.enable` links it at each switch (off by default); elsewhere `install.sh` does; never run by `bootstrap.sh` |
 | **zsh** | `.zshrc` | Zsh shell via Oh My Zsh (plugins: git, wd, fzf-tab, autosuggestions, syntax-highlighting) |
 
@@ -104,7 +104,8 @@ pack on 2026-11-12.
 - **atuin**: `Ctrl+R` (shell history search), Up arrow (per-directory history)
 - **fzf**: `Ctrl+T` (files)
 - **zoxide**: `cd` is aliased to zoxide's smart directory jumper
-- **herdr** (prefix `Ctrl+b`): `prefix+a` recent agents, `prefix+alt+g` lazygit, `prefix+alt+j` lazyjj,
+- **herdr** (prefix `Ctrl+b`): `prefix+!` pane to its own tab, `prefix+m` send pane to a tab or workspace,
+  `prefix+M` pull a pane here, `prefix+<`/`>` move tab, `prefix+a` recent agents, `prefix+alt+g` lazygit, `prefix+alt+j` lazyjj,
   `prefix+t` herdr-plus projects, `prefix+space` quick actions, `prefix+alt+r` tuicr review, `prefix+f` fingers (trial)
 - To review an agent's diff, the user runs tuicr (`prefix+alt+r`); its agent skill (installed with
   `npx skills add agavra/tuicr`) covers reading the comments (`tuicr review comments`).
@@ -225,7 +226,7 @@ Design and reasons: `docs/design/nix-dotfiles.md`; how a machine's own flake use
   aarch64-darwin builds on a Mac with Nix and in CI's `darwin` job.
 - **Link modes** (`highwind.linkMode`): `store` links each config from the build, so an edit needs a rebuild;
   `checkout` links each config into `highwind.checkout`, so edits there are live at once, as with Stow. In both,
-  the four herdr scripts and nvim's two lock files come from the build.
+  the five herdr scripts and nvim's two lock files come from the build.
 - **Nothing machine-specific:** every file under the Stow packages is placed for every user. `link-modes` fails on a
   config that names a non-hidden directory under the home (`~/highwind`, `$HOME/src`) or holds a herdr-plus
   project or worktree entry (`machineSpecificPattern` in `nix/packages/home-tree.nix`); those go in the machine

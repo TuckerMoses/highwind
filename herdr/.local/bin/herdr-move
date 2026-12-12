@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# herdr-move: tmux's break-pane, move-pane and join-pane for herdr, run from herdr popups.
+#   herdr-move break  the focused pane becomes its own tab; asks for the tab's name   (prefix !)
+#   herdr-move send   pick where the focused pane goes: a new tab, a new workspace, or an
+#                     existing tab, beside the pane focused there                      (prefix m)
+#   herdr-move bring  pick a pane from any other tab and pull it in beside the focused pane
+#                                                                                       (prefix M)
+# In the lists: type to filter, up/down to choose, enter puts the pane on the right, ctrl-d
+# below, esc cancels. A name prompt is filled with the pane's folder; an empty name or ctrl-c
+# cancels. herdr closes a tab or workspace whose last pane moves out.
+# Popups get HERDR_ACTIVE_{WORKSPACE,TAB,PANE}_ID: the pane the popup opened over.
+set -euo pipefail
+
+pane=${HERDR_ACTIVE_PANE_ID:-}
+tab=${HERDR_ACTIVE_TAB_ID:-}
+if [[ -z "$pane" || -z "$tab" ]]; then
+  echo "herdr-move: run it from a herdr key binding (no HERDR_ACTIVE_PANE_ID / HERDR_ACTIVE_TAB_ID)" >&2
+  exit 2
+fi
+
+ask_name() {  # <prompt> <prefill>; prints the name, fails when it is empty or the prompt is cancelled
+  local name
+  read -r -e -p "$1" -i "$2" name || return 1
+  [[ -n "$name" ]] || return 1
+  printf '%s' "$name"
+}
+folder_name() {
+  herdr pane list | jq -r --arg p "$pane" '.result.panes[] | select(.pane_id == $p) | .cwd | split("/") | last'
+}
+ws_labels() { herdr workspace list | jq -c '[.result.workspaces[] | {key: .workspace_id, value: .label}] | from_entries'; }
+
+# stdin: "<id><TAB><row>" lines. Prints "<split> <id>", split being right or down; nothing when
+# cancelled. Rows always hold a tab and fzf's --expect line never does, which tells them apart
+# (fzf --filter, used by the flake check, prints no --expect line).
+pick() {
+  local out key row
+  out=$(fzf --delimiter='\t' --with-nth=2 --expect=ctrl-d --reverse --no-sort \
+            --header='type to filter · enter: to the right · ctrl-d: below · esc: cancel') || return 0
+  key=$(sed -n 1p <<<"$out")
+  if [[ "$key" == *$'\t'* ]]; then row=$key; key=; else row=$(sed -n 2p <<<"$out"); fi
+  [[ -n "$row" ]] || return 0
+  if [[ "$key" == ctrl-d ]]; then printf 'down %s\n' "${row%%$'\t'*}"; else printf 'right %s\n' "${row%%$'\t'*}"; fi
+}
+
+case ${1:-} in
+  break)
+    name=$(ask_name "New tab name: " "$(folder_name)") || exit 0
+    herdr pane move "$pane" --new-tab --label "$name" --focus >/dev/null
+    ;;
+
+  send)
+    choice=$({
+      printf 'NEW_TAB\t+ new tab\n'
+      printf 'NEW_WS\t+ new workspace\n'
+      herdr tab list | jq -r --arg tab "$tab" --argjson ws "$(ws_labels)" '
+        .result.tabs[] | select(.tab_id != $tab)
+        | "\(.tab_id)\t\($ws[.workspace_id]) › tab \(.number)"
+          + (if .label == (.number | tostring) then "" else " \(.label)" end)
+          + "   (\(.pane_count) pane\(if .pane_count == 1 then "" else "s" end))"'
+    } | pick)
+    [[ -n "$choice" ]] || exit 0
+    split=${choice%% *} dest=${choice#* }
+    case $dest in
+      NEW_TAB)
+        name=$(ask_name "New tab name: " "$(folder_name)") || exit 0
+        herdr pane move "$pane" --new-tab --label "$name" --focus >/dev/null ;;
+      NEW_WS)
+        name=$(ask_name "New workspace name: " "$(folder_name)") || exit 0
+        herdr pane move "$pane" --new-workspace --label "$name" --focus >/dev/null ;;
+      *)
+        herdr pane move "$pane" --tab "$dest" --split "$split" --focus >/dev/null ;;
+    esac
+    ;;
+
+  bring)
+    choice=$(herdr pane list | jq -r --arg tab "$tab" --argjson ws "$(ws_labels)" '
+        .result.panes[] | select(.tab_id != $tab)
+        | "\(.pane_id)\t\($ws[.workspace_id]) › tab \(.tab_id | split(":t") | last)   "
+          + "\(.tokens.summary // .terminal_title_stripped // .cwd)   [\(.agent_status)]"' | pick)
+    [[ -n "$choice" ]] || exit 0
+    herdr pane move "${choice#* }" --tab "$tab" --target-pane "$pane" --split "${choice%% *}" --focus >/dev/null
+    ;;
+
+  *)
+    echo "usage: herdr-move break|send|bring" >&2
+    exit 2
+    ;;
+esac

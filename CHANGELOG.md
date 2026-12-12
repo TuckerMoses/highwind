@@ -6,6 +6,11 @@ All notable changes to highwind.
 
 Work not yet in a pull request lives in the repository's issues.
 
+### Added (herdr: moving panes between tabs and workspaces)
+- `herdr-move` and three popups on `herdr pane move`, which keeps the pane's process and scrollback: `prefix+!` makes the focused pane its own tab, asking its name (tmux break-pane); `prefix+m` sends it to a new tab, a new workspace or another tab picked from a list (move-pane); `prefix+M` pulls a pane picked from any other tab in beside the focused one (join-pane). In the lists `enter` puts the pane to the right, `ctrl+d` below
+- `prefix+<` / `prefix+>` move the focused tab one place (herdr's `move_tab_previous` / `move_tab_next`; they wrap at the ends)
+- Check `scripts` drives each mode against a fake herdr; `validate.sh` checks the three bindings and a `break` against a fake herdr
+
 ### Added (safe-switch keeps changes that cannot lock anyone out)
 - Each NixOS system writes `/etc/safe-rebuild/access`, the store paths and values a new SSH login from another machine goes through (sshd, firewall, NetworkManager, networkd and Tailscale units; `sshd_config`, authorized keys, sshd's PAM stack, `nsswitch.conf`; systemd and Tailscale; the lifeline user's account; `net.*` sysctls)
 - `safe-switch` compares that file between the running system and the new one. Unchanged: after a self-test (the ways in running, `sshd -t`, a key exchange on every SSH port, Tailscale connected) it keeps the change itself, with no new login. Changed: it names the lines that moved and waits for `safe-confirm` as before. `safe-switch --manual` always waits; option `safeRebuild.autoConfirm` (on) turns it off for a host. `trial-boot` is unchanged

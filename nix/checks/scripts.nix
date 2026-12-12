@@ -102,6 +102,44 @@ checkLib.mkCheck "scripts" { path = [ pkgs.diffutils ]; } ''
   [ "$(cat "$t/focused" 2>/dev/null)" = p-test ] || fail "herdr-recent did not focus the listed agent p-test: $res"
   echo "herdr-recent: lists agents through herdr-summarize and focuses the picked one, both through the fake herdr"
 
+  # ── herdr-move ───────────────────────────────────────────────────────────
+  # A fake herdr lists two workspaces' tabs and panes and records each `pane move`; fzf picks with
+  # --filter (no tty), and the name prompt reads stdin. The popup's pane is w1:p1 in tab w1:t1.
+  cat > "$t/fake/herdr" <<EOF
+  #!${pkgs.runtimeShell}
+  case "\$1 \$2" in
+    "workspace list") echo '{"result": {"workspaces": [{"workspace_id": "w1", "label": "alpha"}, {"workspace_id": "w2", "label": "beta"}]}}' ;;
+    "tab list") echo '{"result": {"tabs": [{"tab_id": "w1:t1", "workspace_id": "w1", "number": 1, "label": "1", "pane_count": 1}, {"tab_id": "w2:t3", "workspace_id": "w2", "number": 3, "label": "docs", "pane_count": 2}]}}' ;;
+    "pane list") echo '{"result": {"panes": [{"pane_id": "w1:p1", "tab_id": "w1:t1", "workspace_id": "w1", "cwd": "/src/myproj", "agent_status": "idle", "tokens": {}}, {"pane_id": "w2:p7", "tab_id": "w2:t3", "workspace_id": "w2", "cwd": "/src/other", "agent_status": "done", "tokens": {"summary": "reviewing the parser"}}]}}' ;;
+    "pane move") shift 2; echo "\$*" >> "$t/moves" ;;
+    *) echo "fake herdr: unexpected \$*" >&2; exit 2 ;;
+  esac
+  EOF
+  chmod +x "$t/fake/herdr"
+  move() {  # <fzf filter or ""> <stdin> <mode>; prints the one recorded move, or nothing
+    rm -f "$t/moves"
+    PATH="$t/fake:$PATH" HERDR_ACTIVE_PANE_ID=w1:p1 HERDR_ACTIVE_TAB_ID=w1:t1 HERDR_ACTIVE_WORKSPACE_ID=w1 \
+      FZF_DEFAULT_OPTS="--filter='$1'" "$bin/herdr-move" "$3" <<<"$2" > "$t/move.log" 2>&1 \
+      || fail "herdr-move $3 exited non-zero: $(cat "$t/move.log")"
+    cat "$t/moves" 2>/dev/null || true
+  }
+  got=$(move "" "split-out" break)
+  [ "$got" = "w1:p1 --new-tab --label split-out --focus" ] || fail "herdr-move break: expected a move to a new tab named split-out, got '$got'"
+  got=$(move "" "" break)
+  [ -z "$got" ] || fail "herdr-move break: an empty name must cancel, but it moved: '$got'"
+  got=$(move "beta" "" send)
+  [ "$got" = "w1:p1 --tab w2:t3 --split right --focus" ] || fail "herdr-move send: expected a move into tab w2:t3, got '$got'"
+  got=$(move "new workspace" "scratch" send)
+  [ "$got" = "w1:p1 --new-workspace --label scratch --focus" ] || fail "herdr-move send: expected a move to a new workspace named scratch, got '$got'"
+  got=$(move "parser" "" bring)
+  [ "$got" = "w2:p7 --tab w1:t1 --target-pane w1:p1 --split right --focus" ] || fail "herdr-move bring: expected w2:p7 pulled in beside w1:p1, got '$got'"
+  got=$(move "nothing-matches" "" bring)
+  [ -z "$got" ] || fail "herdr-move bring: a pick with no match must cancel, but it moved: '$got'"
+  if PATH="$t/fake:$PATH" "$bin/herdr-move" send < /dev/null > /dev/null 2>&1; then
+    fail "herdr-move: ran with no HERDR_ACTIVE_PANE_ID instead of refusing"
+  fi
+  echo "herdr-move: break names the new tab and an empty name cancels; send moves into a picked tab or a new workspace; bring pulls a picked pane beside this one; no match cancels"
+
   # ── herdr-summarize: which herdr ─────────────────────────────────────────
   # $PATH first, then the fixed list (SEARCH_PATH, the fallback for launchd's bare PATH); only
   # absolute $PATH entries. The source script, loaded without running main, with SEARCH_PATH

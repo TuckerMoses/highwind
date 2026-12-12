@@ -32,6 +32,7 @@ let
     "herdr-recent"
     "herdr-login-warning"
     "herdr-plugins"
+    "herdr-move"
   ];
   nvimCopied = [
     ".config/nvim/lazy-lock.json"

@@ -65,6 +65,11 @@ swap_pane_down  = "prefix+shift+down"
 swap_pane_up    = "prefix+shift+up"
 swap_pane_right = "prefix+shift+right"
 
+# Tab order: prefix < and > move the focused tab one place (tmux swap-window -t -1/+1). herdr wraps
+# at the ends. Punctuation is written as itself: "prefix+shift+comma" never fires.
+move_tab_previous = "prefix+<"
+move_tab_next     = "prefix+>"
+
 # ctrl+l alone now navigates (plugin below), so clear lives behind the prefix
 clear_pane = "prefix+ctrl+l"
 
@@ -104,6 +109,34 @@ command = "$HOME/.local/bin/herdr-recent"
 description = "recent agents"
 width = "80%"
 height = "80%"
+
+# ── Moving panes: herdr-move (tmux break-pane, move-pane, join-pane) ────────────
+# prefix ! the pane becomes its own tab (asks its name); prefix m sends the pane to a new tab, a
+# new workspace or another tab; prefix M pulls a pane from any other tab in beside this one.
+# In the lists: type to filter, enter puts it to the right, ctrl-d below, esc cancels.
+[[keys.command]]
+key = "prefix+!"
+type = "popup"
+command = "$HOME/.local/bin/herdr-move break"
+description = "pane to its own tab"
+width = "60%"
+height = "30%"
+
+[[keys.command]]
+key = "prefix+m"
+type = "popup"
+command = "$HOME/.local/bin/herdr-move send"
+description = "send pane to…"
+width = "70%"
+height = "60%"
+
+[[keys.command]]
+key = "prefix+M"
+type = "popup"
+command = "$HOME/.local/bin/herdr-move bring"
+description = "pull a pane here…"
+width = "70%"
+height = "60%"
 
 # ── Popups ──────────────────────────────────────────────────────────────────
 # lazygit over the current layout (alt needs ghostty macos-option-as-alt = true)

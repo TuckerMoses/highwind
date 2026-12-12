@@ -47,7 +47,7 @@ highwind/
 ├── nixos/                            — NixOS modules and the QEMU fixture hosts (not stowed; see nixos/README.md)
 ├── atuin/.config/atuin/config.toml   → ~/.config/atuin/config.toml
 ├── ghostty/.config/ghostty/config    → ~/.config/ghostty/config
-├── herdr/.config/herdr/config.toml   → ~/.config/herdr/config.toml (plus herdr-summarize, herdr-recent, herdr-plugins, herdr-login-warning → ~/.local/bin)
+├── herdr/.config/herdr/config.toml   → ~/.config/herdr/config.toml (plus herdr-summarize, herdr-recent, herdr-plugins, herdr-login-warning, herdr-move → ~/.local/bin)
 │   └── .config/herdr/plugins/config/ → herdr-plus settings and quick actions (project templates come from the machine's flake)
 ├── herdr-summarizer/                 — opt-in herdr plugin (not stowed; herdr-summarizer/install.sh)
 ├── nvim/.config/nvim/                → ~/.config/nvim/
@@ -70,7 +70,7 @@ highwind/
 |---------|---------|
 | **atuin** | Shell history with fuzzy search and per-directory filtering |
 | **ghostty** | Ghostty terminal emulator (Catppuccin Mocha theme, JetBrains Mono NF) |
-| **herdr** | Herdr terminal workspace manager (tmux-style keys, sounds, pane descriptions, `prefix+a` recent-sessions picker, `$jj_status` for jj repos, tuicr diff review popup `prefix+alt+r` for git and jj repos; plugins herdr-plus `prefix+t`/`prefix+space`, herdr-fingers trial `prefix+f`); stowed with `--no-folding` |
+| **herdr** | Herdr terminal workspace manager (tmux-style keys, sounds, pane descriptions, `prefix+a` recent-sessions picker, pane moves between tabs and workspaces `prefix+!`/`m`/`M`, tab reordering `prefix+<`/`>`, `$jj_status` for jj repos, tuicr diff review popup `prefix+alt+r` for git and jj repos; plugins herdr-plus `prefix+t`/`prefix+space`, herdr-fingers trial `prefix+f`); stowed with `--no-folding` |
 | **nvim** | Neovim with Claude Code sync plugins (auto-reload, diffview.nvim, claudecode.nvim) |
 | **starship** | Cross-shell prompt (minimal single-line, language detection) |
 | **zsh** | Zsh shell via Oh My Zsh (fzf-tab, autosuggestions, syntax-highlighting) |

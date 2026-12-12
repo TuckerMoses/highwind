@@ -603,6 +603,27 @@ PY
   emit "bound commands" <<<"$out"
 }
 
+# herdr-move (prefix ! / m / M): each mode bound in config.toml, and the placed script moves a pane
+# when driven: `break` against a fake herdr on PATH that records the move, the name read from stdin.
+check_herdr_move() {  # <config.toml> <herdr-move>
+  local mode key t rc=0 got want
+  for mode in "!:break" "m:send" "M:bring"; do
+    key="prefix+${mode%%:*}"
+    if ! grep -A3 -F "key = \"$key\"" "$1" 2>/dev/null | grep -q "herdr-move ${mode#*:}"; then
+      fail "$key does not run herdr-move ${mode#*:} in $1"; return
+    fi
+  done
+  if [[ ! -x "$2" ]]; then fail "herdr-move missing or not executable ($2)"; return; fi
+  t="$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-validate-hm.XXXXXX")"; mkdir -p "$t/bin"
+  printf '#!/bin/sh\ncase "$1 $2" in\n  "pane list") echo '"'"'{"result":{"panes":[{"pane_id":"w1:p1","cwd":"/x/proj"}]}}'"'"' ;;\n  "pane move") shift 2; echo "$*" > "%s/moved" ;;\nesac\n' "$t" >"$t/bin/herdr"
+  chmod +x "$t/bin/herdr"
+  PATH="$t/bin:$PATH" HERDR_ACTIVE_PANE_ID=w1:p1 HERDR_ACTIVE_TAB_ID=w1:t1 "$2" break <<<"named" >/dev/null 2>&1 || rc=$?
+  got="$(cat "$t/moved" 2>/dev/null || true)"; want="w1:p1 --new-tab --label named --focus"
+  if (( rc == 0 )) && [[ "$got" == "$want" ]]; then pass "herdr-move bound to prefix !, m and M, and moves a pane (break, against a fake herdr)"
+  else fail "herdr-move break against a fake herdr (exit $rc): expected 'pane move $want', got '${got:-no move}'"; fi
+  rm -rf "$t"
+}
+
 # herdr-plugins takes the repo from HIGHWIND_DIR (the Nix build sets it), and sync refuses outside a
 # sandbox. This runs the checkout's copy, which the Stow check ties to the live one (on Nix the live one is
 # a wrapper that sets HIGHWIND_DIR itself). A fake herdr comes first on PATH, so even a sync that failed
@@ -662,6 +683,7 @@ if have herdr; then
   out="$(herdr config check 2>&1)"
   if echo "$out" | grep -q 'config: ok'; then pass "config.toml valid"; else fail "config.toml: $(echo "$out" | tail -2 | tr '\n' ' ')"; fi
   [[ -n "$tomlpy" ]] && check_bound_commands "$HOME/.config/herdr/config.toml"
+  check_herdr_move "$HOME/.config/herdr/config.toml" "$HOME/.local/bin/herdr-move"
   # The ZOOM pill is a tab_bar_right entry; "herdr loaded its config" above says whether it is live.
   if grep -E '^[[:space:]]*tab_bar_right[[:space:]]*=' "$HOME/.config/herdr/config.toml" 2>/dev/null | grep -q 'type = "zoom"'; then
     pass "zoom indicator in the tab bar"

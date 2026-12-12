@@ -1,4 +1,4 @@
-# The four herdr scripts, kept together in bin/ (herdr-recent finds herdr-summarize beside
+# The five herdr scripts, kept together in bin/ (herdr-recent finds herdr-summarize beside
 # itself), with interpreters rewritten to store paths and their helper commands on a wrapped PATH.
 # The PATH is prefixed, not replaced: herdr, claude and jj still come from the user's own PATH.
 # The build's own herdr is appended after it, so a job started with a bare PATH (launchd) finds
@@ -30,6 +30,7 @@ let
     "herdr-recent"
     "herdr-login-warning"
     "herdr-plugins"
+    "herdr-move"
   ];
   runtimePath = lib.makeBinPath (
     [
@@ -82,7 +83,7 @@ stdenvNoCC.mkDerivation {
   '';
 
   postFixup = ''
-    for s in herdr-summarize herdr-recent herdr-login-warning; do
+    for s in herdr-summarize herdr-recent herdr-login-warning herdr-move; do
       wrapProgram "$out/bin/$s" --prefix PATH : ${runtimePath} --suffix PATH : ${lib.getBin herdr}/bin
     done
     wrapProgram "$out/bin/herdr-plugins" --prefix PATH : ${runtimePath} \
