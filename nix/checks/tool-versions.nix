@@ -19,7 +19,7 @@ let
     atuin = "18.24";
   }
   # The Darwin tools have no tuicr (nix/packages/tools.nix).
-  // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux { tuicr = "0.30.0"; };
+  // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux { tuicr = "0.31.0"; };
 
   # The tuicr package as each Linux system builds it, evaluated only: its version and the
   # sha256 its fetchurl checks, normalised so hex and SRI compare equal.
