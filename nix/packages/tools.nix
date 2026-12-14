@@ -78,7 +78,7 @@ buildEnv {
   # validate.sh's running-process checks run ps and pgrep; macOS has its own.
   ++ lib.optional stdenv.hostPlatform.isLinux procps
   # The release binary is Linux-only and nixpkgs' tuicr (0.29.0 in unstable) is below the floor,
-  # so the Mac keeps Homebrew's until nixpkgs carries 0.30.0.
+  # so the Mac keeps Homebrew's until nixpkgs carries 0.31.0.
   ++ lib.optional stdenv.hostPlatform.isLinux tuicr
   # What herdr's phone app looks for over SSH; its macOS release is an app bundle, not this.
   ++ lib.optional stdenv.hostPlatform.isLinux herdr-core

@@ -1,14 +1,14 @@
-# tuicr from its static musl release: nixpkgs carries 0.29.0, below the 0.30.0 the repo needs.
+# tuicr from its static musl release: nixpkgs carries 0.29.0, below the 0.31.0 the repo needs.
 # The version and checksums are the ones bootstrap.sh pins; the tool-versions check compares them.
 {
   stdenvNoCC,
   fetchurl,
 }:
 let
-  version = "0.30.0";
+  version = "0.31.0";
   sha256 = {
-    x86_64-linux = "bbd7a358c8450613177359bfbcc4bdbba68c98835311c5e424053a005610c9d2";
-    aarch64-linux = "01ad73bfbfe957709c4e8d834d988f903159b94e0597cd14758110a0e3e89127";
+    x86_64-linux = "8171308b47244e8a072c13922bb62c57bf9ea46149d14f11278021e923da96ae";
+    aarch64-linux = "acafb49843dfe86bb7327a5e3d086bc4b2a70ee2dbd6eab08ebd3a159247bb5a";
   };
   system = stdenvNoCC.hostPlatform.system;
   # bootstrap.sh names the tarball after `uname -m`: x86_64 or aarch64.

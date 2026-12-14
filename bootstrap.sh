@@ -102,15 +102,15 @@ if [[ "$(uname)" == "Linux" ]]; then
   if [[ "$arch" == x86_64 ]]; then
     jj_sum=d4b657f622ee50929c8916466dfa3d6a6c17a0a32b50e7b2c793707ec9ebcad7
     lazyjj_sum=19cb8ae9a416708cb69ebfb6e513a4f49378a303bf8c4d32427e099fe15121ea
-    tuicr_sum=bbd7a358c8450613177359bfbcc4bdbba68c98835311c5e424053a005610c9d2
+    tuicr_sum=8171308b47244e8a072c13922bb62c57bf9ea46149d14f11278021e923da96ae
   else
     jj_sum=0f300e1576de8dabe0a9dedf0b87ae44f8accea5cf54d9a342a51061c1fb1bcd
     lazyjj_sum=56efa62b2a925d3127479d264443b152914badba707f3c694d4ef57be4c2369d
-    tuicr_sum=01ad73bfbfe957709c4e8d834d988f903159b94e0597cd14758110a0e3e89127
+    tuicr_sum=acafb49843dfe86bb7327a5e3d086bc4b2a70ee2dbd6eab08ebd3a159247bb5a
   fi
   release_bin jj "https://github.com/jj-vcs/jj/releases/download/v0.47.1/jj-v0.47.1-$arch-unknown-linux-musl.tar.gz" "$jj_sum" ./jj
   release_bin lazyjj "https://github.com/cargo-bins/cargo-quickinstall/releases/download/lazyjj-0.5.0/lazyjj-0.5.0-$arch-unknown-linux-musl.tar.gz" "$lazyjj_sum" lazyjj
-  release_bin tuicr "https://github.com/agavra/tuicr/releases/download/v0.30.0/tuicr-0.30.0-$arch-unknown-linux-musl.tar.gz" "$tuicr_sum" tuicr
+  release_bin tuicr "https://github.com/agavra/tuicr/releases/download/v0.31.0/tuicr-0.31.0-$arch-unknown-linux-musl.tar.gz" "$tuicr_sum" tuicr
 
   # Atuin (shell history): the release binary. Its setup script would edit ~/.zshrc,
   # which is the stowed repo file.

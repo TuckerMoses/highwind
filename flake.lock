@@ -155,16 +155,16 @@
     "tuicr-skills": {
       "flake": false,
       "locked": {
-        "lastModified": 1795438465,
-        "narHash": "sha256-NmQGLpZrwaI0jEz6Nj7y7E5bLfM6cXVS2ASM+p3Iusw=",
+        "lastModified": 1797086059,
+        "narHash": "sha256-zz5Zk9anj0OcHkb/HDcBR6kn2HtJxanz5iksJiRRke4=",
         "owner": "agavra",
         "repo": "tuicr",
-        "rev": "502c435dbd1f4d4814e580eb476dad19f478cd70",
+        "rev": "22e389f66f03c461474a9d593974880a3224be3f",
         "type": "github"
       },
       "original": {
         "owner": "agavra",
-        "ref": "v0.30.0",
+        "ref": "v0.31.0",
         "repo": "tuicr",
         "type": "github"
       }
