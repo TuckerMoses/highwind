@@ -55,7 +55,8 @@ if [[ "$(uname)" == "Linux" ]]; then
   case "$arch" in x86_64|aarch64) ;; *) echo "Unsupported architecture: $arch" >&2; exit 1 ;; esac
 
   # pkg:cmd pairs (cmd=pkg when they match). jj, lazyjj and tuicr are release binaries
-  # (below), not packages; they are listed so validate.sh checks them too.
+  # (below), not packages; they are listed so validate.sh checks them too (lazyjj only
+  # where it has a build: not on arm64 Linux).
   # Ubuntu 26.04's neovim (0.11), fzf (0.67, has --zsh) and lazygit are new enough.
   missing=()
   for pair in stow tmux zsh git curl unzip fontconfig:fc-list wl-clipboard:wl-copy neovim:nvim fzf zoxide jq lazygit jj lazyjj tuicr; do
@@ -96,20 +97,25 @@ if [[ "$(uname)" == "Linux" ]]; then
   }
 
   # jj, and lazyjj for it. lazyjj 0.6 publishes no binaries; 0.5.0 is the newest
-  # prebuilt one (cargo-quickinstall, static musl), pinned by checksum. It works
-  # with current jj. tuicr (diff review for git and jj, prefix+alt+r): its static musl
-  # release; the release publishes no checksum file, and the sums match GitHub's asset digests.
+  # prebuilt one, and its own release has a static musl build for x86-64 Linux only
+  # (pinned by checksum; it works with current jj). arm64 Linux has no prebuilt lazyjj
+  # anywhere, so it goes without: prefix+alt+j then says so (Nix machines get it from nixpkgs).
+  # tuicr (diff review for git and jj, prefix+alt+r): its static musl release; the release
+  # publishes no checksum file, and the sums match GitHub's asset digests.
   if [[ "$arch" == x86_64 ]]; then
     jj_sum=d4b657f622ee50929c8916466dfa3d6a6c17a0a32b50e7b2c793707ec9ebcad7
-    lazyjj_sum=19cb8ae9a416708cb69ebfb6e513a4f49378a303bf8c4d32427e099fe15121ea
+    lazyjj_sum=d423af0d861eca9c12fe6503d7b178b8e96ca0e4ecc615ca98ce0d9ad03ffb58
     tuicr_sum=8171308b47244e8a072c13922bb62c57bf9ea46149d14f11278021e923da96ae
   else
     jj_sum=0f300e1576de8dabe0a9dedf0b87ae44f8accea5cf54d9a342a51061c1fb1bcd
-    lazyjj_sum=56efa62b2a925d3127479d264443b152914badba707f3c694d4ef57be4c2369d
     tuicr_sum=acafb49843dfe86bb7327a5e3d086bc4b2a70ee2dbd6eab08ebd3a159247bb5a
   fi
   release_bin jj "https://github.com/jj-vcs/jj/releases/download/v0.47.1/jj-v0.47.1-$arch-unknown-linux-musl.tar.gz" "$jj_sum" ./jj
-  release_bin lazyjj "https://github.com/cargo-bins/cargo-quickinstall/releases/download/lazyjj-0.5.0/lazyjj-0.5.0-$arch-unknown-linux-musl.tar.gz" "$lazyjj_sum" lazyjj
+  if [[ "$arch" == x86_64 ]]; then
+    release_bin lazyjj "https://github.com/Cretezy/lazyjj/releases/download/v0.5.0/lazyjj-v0.5.0-x86_64-unknown-linux-musl.tar.gz" "$lazyjj_sum" lazyjj
+  elif ! command -v lazyjj &>/dev/null; then
+    echo "==> Skipping lazyjj: no prebuilt build for $arch Linux (prefix+alt+j says so; jj and lazygit still work)"
+  fi
   release_bin tuicr "https://github.com/agavra/tuicr/releases/download/v0.31.0/tuicr-0.31.0-$arch-unknown-linux-musl.tar.gz" "$tuicr_sum" tuicr
 
   # Atuin (shell history): the release binary. Its setup script would edit ~/.zshrc,
