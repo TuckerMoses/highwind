@@ -212,6 +212,10 @@ It cannot run until a PR exists, so it ships untested by this run and the PR say
   fallback was written for them.
 - `lazyjj` 0.6 publishes no binaries. Linux gets `lazyjj` 0.5.0 (static musl build from cargo-quickinstall) and
   `jj` 0.47.1 (official release), both pinned by sha256. macOS keeps the brew formula.
+  (Later, 2026-12: cargo-quickinstall removed its lazyjj releases. x86-64 Linux now takes lazyjj 0.5.0 from the
+  project's own release, `Cretezy/lazyjj`; arm64 Linux has no prebuilt lazyjj anywhere and goes without it:
+  bootstrap skips it with a notice, validate.sh reports it as info, and `prefix+alt+j` says it is not installed.
+  Nix machines are unaffected: nixpkgs builds lazyjj on both architectures.)
 - atuin is installed from its release tarball, not its setup script, which edits `~/.zshrc`.
 - Ghostty: Ubuntu 26.04 packages 1.3.0. `ghostty +validate-config` was run once by hand in the arm64 guest
   against the repo config and passed (and failed on a copy with a bogus key). Bootstrap does not install it.

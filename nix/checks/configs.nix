@@ -28,6 +28,24 @@ checkLib.mkCheck "configs" { } ''
   grep -q 'config: ok' <<<"$res" || fail "herdr config check: expected 'config: ok', got: $res"
   echo "herdr: config.toml valid"
 
+  # prefix+alt+j runs lazyjj when it is on PATH and otherwise prints a notice and exits 0 (arm64
+  # Linux without Nix has no lazyjj): the binding's command, under a PATH of sh alone, then sh and
+  # a fake lazyjj.
+  cmd=$(python3 -I -c 'import sys, tomllib
+  c = tomllib.load(open(sys.argv[1], "rb"))
+  print(next((k.get("command", "") for k in c.get("keys", {}).get("command", []) if k.get("key") == "prefix+alt+j"), ""))' \
+    "$HOME/.config/herdr/config.toml")
+  [ -n "$cmd" ] || fail "herdr: no prefix+alt+j key binding"
+  mkdir -p "$TMPDIR/lj/no" "$TMPDIR/lj/yes"
+  ln -s ${pkgs.runtimeShell} "$TMPDIR/lj/no/sh"; ln -s ${pkgs.runtimeShell} "$TMPDIR/lj/yes/sh"
+  printf '#!${pkgs.runtimeShell}\necho fake-lazyjj-ran\n' > "$TMPDIR/lj/yes/lazyjj"; chmod +x "$TMPDIR/lj/yes/lazyjj"
+  out=$(PATH="$TMPDIR/lj/no" ${pkgs.runtimeShell} -c "$cmd" </dev/null 2>&1) \
+    || fail "herdr: prefix+alt+j without lazyjj exits non-zero: $out"
+  grep -q 'lazyjj is not installed' <<<"$out" || fail "herdr: prefix+alt+j without lazyjj prints no notice: $out"
+  out=$(PATH="$TMPDIR/lj/yes" ${pkgs.runtimeShell} -c "$cmd" </dev/null 2>&1)
+  [ "$out" = fake-lazyjj-ran ] || fail "herdr: prefix+alt+j does not run lazyjj on PATH: $out"
+  echo "herdr: prefix+alt+j runs lazyjj, or says it is not installed"
+
   # ── ghostty ──────────────────────────────────────────────────────────────
   res=$(${ghostty}/bin/ghostty +validate-config --config-file="$HOME/.config/ghostty/config" 2>&1) \
     || fail "ghostty +validate-config: $res"

@@ -83,7 +83,8 @@ pack on 2026-11-12.
 - **Oh My Zsh** with custom plugins (zsh-autosuggestions, zsh-syntax-highlighting)
 - **Neovim**, **fzf**, **zoxide**, **Starship**, **Atuin**, and **tmux** with no config (the test harness's pty)
 - **Linux only**: zsh, a clipboard tool (`wl-clipboard`), `jj` and `lazyjj` (pinned release binaries, checked by
-  sha256), herdr (its installer), zsh-vi-mode (as an Oh My Zsh custom plugin) and the Nerd Font
+  sha256; lazyjj on x86-64 only, since arm64 Linux has no prebuilt lazyjj: there `prefix+alt+j` says it is not
+  installed), herdr (its installer), zsh-vi-mode (as an Oh My Zsh custom plugin) and the Nerd Font
   (`~/.local/share/fonts`). User-level binaries go to `~/.local/bin`; every download is picked by `uname -m`
 
 ## Design Conventions
