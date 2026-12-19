@@ -135,7 +135,10 @@ if [[ "$OS" == "Darwin" ]]; then pairs="$(sed -n 's/^  for pair in \(.*\); do$/\
 else pairs="$(sed -n 's/^  for pair in \(.*\); do$/\1/p' "$BOOTSTRAP" | sed -n 2p)"; fi
 [[ -n "$pairs" ]] || fail "bootstrap.sh: no 'for pair in' tool loop found (reformatted?)"
 for cmd in $(for pair in $pairs starship atuin herdr; do echo "${pair#*:}"; done | awk '!seen[$0]++'); do
-  if have "$cmd"; then pass "$cmd"; else fail "$cmd not on PATH"; fi
+  if have "$cmd"; then pass "$cmd"
+  # lazyjj has no arm64 Linux build: bootstrap.sh skips it there, and prefix+alt+j says so
+  elif [[ "$cmd" == lazyjj && "$OS" == Linux && "$(uname -m)" == aarch64 ]]; then info "lazyjj: none for arm64 Linux (bootstrap.sh skips it)"
+  else fail "$cmd not on PATH"; fi
 done
 
 # ── configs ──────────────────────────────────────────────────────────────────
@@ -624,6 +627,27 @@ check_herdr_move() {  # <config.toml> <herdr-move>
   rm -rf "$t"
 }
 
+# prefix+alt+j: with lazyjj on PATH the popup runs it; without (arm64 Linux has no build) it prints
+# a notice and exits 0, instead of a shell error. Runs the binding's command under a PATH holding only
+# sh, then sh and a fake lazyjj.
+check_lazyjj_popup() {  # <config.toml>
+  local t cmd out rc=0
+  cmd="$("$tomlpy" -I -c 'import sys, tomllib
+c = tomllib.load(open(sys.argv[1], "rb"))
+print(next((k.get("command", "") for k in c.get("keys", {}).get("command", []) if k.get("key") == "prefix+alt+j"), ""))' "$1" 2>&1)"
+  if [[ -z "$cmd" ]]; then fail "prefix+alt+j: no key binding in config.toml"; return; fi
+  t="$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-validate-lj.XXXXXX")"; mkdir -p "$t/no" "$t/yes"
+  ln -s "$(command -v sh)" "$t/no/sh"; ln -s "$(command -v sh)" "$t/yes/sh"
+  printf '#!/bin/sh\necho fake-lazyjj-ran\n' >"$t/yes/lazyjj"; chmod +x "$t/yes/lazyjj"
+  out="$(cd "$t" && PATH="$t/no" "$t/no/sh" -c "$cmd" </dev/null 2>&1)" || rc=$?
+  if (( rc != 0 )) || [[ "$out" != *"lazyjj is not installed"* ]]; then
+    fail "prefix+alt+j without lazyjj does not say so politely (exit $rc): $(head -1 <<<"${out:-no output}")"
+  elif ! out="$(cd "$t" && PATH="$t/yes" "$t/yes/sh" -c "$cmd" </dev/null 2>&1)" || [[ "$out" != fake-lazyjj-ran ]]; then
+    fail "prefix+alt+j does not run lazyjj when it is on PATH: $(head -1 <<<"${out:-no output}")"
+  else pass "prefix+alt+j runs lazyjj, or says it is not installed"; fi
+  rm -rf "$t"
+}
+
 # herdr-plugins takes the repo from HIGHWIND_DIR (the Nix build sets it), and sync refuses outside a
 # sandbox. This runs the checkout's copy, which the Stow check ties to the live one (on Nix the live one is
 # a wrapper that sets HIGHWIND_DIR itself). A fake herdr comes first on PATH, so even a sync that failed
@@ -684,6 +708,7 @@ if have herdr; then
   if echo "$out" | grep -q 'config: ok'; then pass "config.toml valid"; else fail "config.toml: $(echo "$out" | tail -2 | tr '\n' ' ')"; fi
   [[ -n "$tomlpy" ]] && check_bound_commands "$HOME/.config/herdr/config.toml"
   check_herdr_move "$HOME/.config/herdr/config.toml" "$HOME/.local/bin/herdr-move"
+  [[ -n "$tomlpy" ]] && check_lazyjj_popup "$HOME/.config/herdr/config.toml"
   # The ZOOM pill is a tab_bar_right entry; "herdr loaded its config" above says whether it is live.
   if grep -E '^[[:space:]]*tab_bar_right[[:space:]]*=' "$HOME/.config/herdr/config.toml" 2>/dev/null | grep -q 'type = "zoom"'; then
     pass "zoom indicator in the tab bar"
