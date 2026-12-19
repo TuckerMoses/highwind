@@ -6,6 +6,11 @@ All notable changes to highwind.
 
 Work not yet in a pull request lives in the repository's issues.
 
+### Fixed (Linux bootstrap: the lazyjj download was gone)
+- cargo-quickinstall removed its lazyjj releases, so `bootstrap.sh` stopped at a 404 on every Linux run (since 2026-12-12) and the `suite` jobs failed on every pull request. x86-64 Linux now takes lazyjj 0.5.0 from the project's own release (`Cretezy/lazyjj`, static musl, pinned by sha256)
+- arm64 Linux has no prebuilt lazyjj anywhere: `bootstrap.sh` skips it with a one-line notice and `validate.sh` reports it as info, not a failure. Nix machines are unaffected (nixpkgs builds lazyjj on both)
+- `prefix+alt+j` runs lazyjj when it is on PATH and otherwise says it is not installed and waits for Enter, instead of a shell error. Checked by `validate.sh` and the flake check `configs` (with and without a lazyjj on PATH)
+
 ### Added (safe-switch keeps changes that cannot lock anyone out)
 - Each NixOS system writes `/etc/safe-rebuild/access`, the store paths and values a new SSH login from another machine goes through (sshd, firewall, NetworkManager, networkd and Tailscale units; `sshd_config`, authorized keys, sshd's PAM stack, `nsswitch.conf`; systemd and Tailscale; the lifeline user's account; `net.*` sysctls)
 - `safe-switch` compares that file between the running system and the new one. Unchanged: after a self-test (the ways in running, `sshd -t`, a key exchange on every SSH port, Tailscale connected) it keeps the change itself, with no new login. Changed: it names the lines that moved and waits for `safe-confirm` as before. `safe-switch --manual` always waits; option `safeRebuild.autoConfirm` (on) turns it off for a host. `trial-boot` is unchanged
