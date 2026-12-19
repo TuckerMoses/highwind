@@ -191,7 +191,7 @@ Homebrew's copy.
 ## 8. What stays on Homebrew
 
 Everything this repo does not manage stays on Homebrew: about 50 formulae and casks, plus tuicr (nixpkgs
-has 0.29.0, and the repo needs 0.30.0) and stow (the way back needs it). `herdr-summarize` looks in
+has 0.29.0, and the repo needs 0.31.0) and stow (the way back needs it). `herdr-summarize` looks in
 `/opt/homebrew/bin` before `PATH`, so it uses Homebrew's herdr for as long as that is installed. A later,
 optional step is to `brew uninstall` the formulae Nix now provides (herdr, jj, nvim, starship, atuin,
 zoxide, fzf, lazygit, lazyjj, zsh-vi-mode, tmux, jq, gh, go). Run `brew uses --installed <formula>` first,

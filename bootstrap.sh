@@ -105,10 +105,10 @@ if [[ "$(uname)" == "Linux" ]]; then
   if [[ "$arch" == x86_64 ]]; then
     jj_sum=d4b657f622ee50929c8916466dfa3d6a6c17a0a32b50e7b2c793707ec9ebcad7
     lazyjj_sum=d423af0d861eca9c12fe6503d7b178b8e96ca0e4ecc615ca98ce0d9ad03ffb58
-    tuicr_sum=bbd7a358c8450613177359bfbcc4bdbba68c98835311c5e424053a005610c9d2
+    tuicr_sum=8171308b47244e8a072c13922bb62c57bf9ea46149d14f11278021e923da96ae
   else
     jj_sum=0f300e1576de8dabe0a9dedf0b87ae44f8accea5cf54d9a342a51061c1fb1bcd
-    tuicr_sum=01ad73bfbfe957709c4e8d834d988f903159b94e0597cd14758110a0e3e89127
+    tuicr_sum=acafb49843dfe86bb7327a5e3d086bc4b2a70ee2dbd6eab08ebd3a159247bb5a
   fi
   release_bin jj "https://github.com/jj-vcs/jj/releases/download/v0.47.1/jj-v0.47.1-$arch-unknown-linux-musl.tar.gz" "$jj_sum" ./jj
   if [[ "$arch" == x86_64 ]]; then
@@ -116,7 +116,7 @@ if [[ "$(uname)" == "Linux" ]]; then
   elif ! command -v lazyjj &>/dev/null; then
     echo "==> Skipping lazyjj: no prebuilt build for $arch Linux (prefix+alt+j says so; jj and lazygit still work)"
   fi
-  release_bin tuicr "https://github.com/agavra/tuicr/releases/download/v0.30.0/tuicr-0.30.0-$arch-unknown-linux-musl.tar.gz" "$tuicr_sum" tuicr
+  release_bin tuicr "https://github.com/agavra/tuicr/releases/download/v0.31.0/tuicr-0.31.0-$arch-unknown-linux-musl.tar.gz" "$tuicr_sum" tuicr
 
   # Atuin (shell history): the release binary. Its setup script would edit ~/.zshrc,
   # which is the stowed repo file.

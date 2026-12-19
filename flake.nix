@@ -21,7 +21,7 @@
       flake = false;
     };
     tuicr-skills = {
-      url = "github:agavra/tuicr/v0.30.0";
+      url = "github:agavra/tuicr/v0.31.0";
       flake = false;
     };
     # The sources of the opt-in skill set (nix/home-manager/opinionated.nix). A closure may pin
