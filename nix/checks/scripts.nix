@@ -262,6 +262,18 @@ checkLib.mkCheck "scripts" { path = [ pkgs.diffutils ]; } ''
   [ "$(sed -n 4p <<<"$res")" = "aios-orch $(printf 'x%.0s' $(seq 32)) " ] || fail "agent_slug: got '$(sed -n 4p <<<"$res")'"
   echo "herdr-summarize agent names: unnamed agents get their directory's name (numbered when taken), a given name is kept, a cleared one is set again, a placeholder becomes the identity's name once, a refused rename stores nothing, and the label leads with the name"
 
+  # An unsummarized agent has a live state, not a model judgment about completion.
+  res=$(HERDR_SUMMARIZER_STATE="$an/recent" ${pkgs.python3}/bin/python3 -c '
+  import runpy, sys
+  rows = runpy.run_path(sys.argv[1])["list_rows"]
+  agents = [dict(pane_id=p, workspace_id="w", agent=k, agent_status=s, name=n)
+            for p,k,s,n in [("1","pi","working","worker"), ("2","codex","blocked",None),
+                            ("3","pi","done",None)]]
+  rows.__globals__["snapshot"] = lambda: (agents, [])
+  rows()' ${../../herdr/.local/bin/herdr-summarize}) || fail "recent fixture failed"
+  want=$(printf '2\tyou\t?\t\tcodex\n1\tworking\t?\t\tworker\n3\tunseen\t?\t\tpi')
+  [ "$res" = "$want" ] || fail "recent live rows: got $res, expected $want"
+
   # ── herdr-plugins ────────────────────────────────────────────────────────
   res=$("$bin/herdr-plugins" help 2>&1) || fail "herdr-plugins help exited non-zero: $res"
   grep -qF 'Pins are read from ${d.scripts.highwindDir}/bootstrap.sh' <<<"$res" \
