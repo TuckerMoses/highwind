@@ -15,6 +15,9 @@ Each pass:
      which returns the session's status and whether the change is material.
   3. update: status and "your move" always follow the latest turn; the state and
      description change only when the model judged the change material.
+Every Claude agent also gets a herdr agent name (name_agents): the one it was started
+under, kept as it is, or else one the summarizer sets with `herdr agent rename`. The label
+leads with that name, so the name in the sidebar is the one `herdr agent prompt` takes.
 Sessions untouched for a week relative to the most recent one become stale, and a
 stronger model reviews each stale session once against the rest of the setup.
 
@@ -40,6 +43,7 @@ Environment (for testing against a sandbox session):
   HERDR_SUMMARIZER_STATE       state directory (default ~/.local/state/herdr-summarizer)
   HERDR_SUMMARIZER_DRY         if set, skip model calls
   HERDR_SUMMARIZER_NO_TABS     if set, never rename tabs
+  HERDR_SUMMARIZER_NO_NAMES    if set, never give agents herdr names
   HERDR_SUMMARIZER_STALE_DAYS  stale threshold in days (default 7)
 """
 import fcntl
@@ -614,9 +618,10 @@ def leads_with(text, name):
 
 
 def compose_line(entry):
-    """The label: the session's fixed short name, then what it is doing now."""
+    """The label: the session's herdr agent name (else its fixed short name), then what it
+    is doing now."""
     state = entry.get("state") or ""
-    short = entry.get("short") or entry.get("provisional") or ""
+    short = entry.get("agent_name") or entry.get("short") or entry.get("provisional") or ""
     if short and leads_with(state, short):
         short = ""                         # the state already leads with the name
     if short and state:                    # the state is refitted: the short name may have grown
@@ -661,6 +666,97 @@ def sample_owner(owner):
         return "(%d) %s" % (i + 2, " ".join(rest[i].split())[:240])
     return ("\n".join(cut(i) for i in picked) or "(none)",
             "\n".join(cut(i) for i in range(body, len(rest))) or "(none)", len(picked))
+
+
+# ── herdr agent names ────────────────────────────────────────────────────────
+# herdr names only agents started with `herdr agent start <name>`; one launched by typing
+# `claude` in a pane has none, so the name in its label could not be addressed. Each pass
+# gives every unnamed Claude agent a name, and the label leads with it (compose_line).
+#   - A name the summarizer did not set (herdr agent start, or a rename by the owner or an
+#     orchestrator) is adopted as it is and never changed.
+#   - An agent first gets a placeholder (its directory's name), then, once, the identity's
+#     short name. After that the name is fixed, so a name pasted elsewhere keeps working.
+#   - herdr clears a name when the agent exits or is replaced; while the session is the
+#     same, the next pass sets the same name again.
+
+AGENT_NAME_MAX = 32      # herdr: [a-z][a-z0-9_-]{0,31}
+
+
+def agent_slug(text):
+    """`text` in herdr's agent-name form, or "" if nothing of it fits."""
+    s = re.sub(r"[^a-z0-9_-]+", "-", str(text or "").lower())
+    s = re.sub(r"^[^a-z]+", "", s)         # must start with a letter
+    s = re.sub(r"-{2,}", "-", s)
+    return s[:AGENT_NAME_MAX].rstrip("-_")
+
+
+def free_agent_name(base, taken):
+    """`base`, or `base-2`, `base-3`, ... : the first one no other live agent has."""
+    if base and base not in taken:
+        return base
+    for n in range(2, 100):
+        tail = "-%d" % n
+        cand = base[:AGENT_NAME_MAX - len(tail)].rstrip("-_") + tail
+        if base and cand not in taken:
+            return cand
+    return ""
+
+
+def name_agents(state, agents, cwds):
+    """Give each Claude agent a herdr agent name (rules above). `cwds` maps pane ID to its
+    working directory. Returns the panes renamed this pass."""
+    if os.environ.get("HERDR_SUMMARIZER_NO_NAMES"):
+        return []
+    taken = {a["name"] for a in agents if a.get("name")}
+    renamed = []
+    for a in agents:
+        sess, live = session_of(a), a.get("name") or ""
+        if a.get("agent") != "claude" or not sess or a.get("launch_pending"):
+            continue
+        entry = state["sessions"].setdefault(sess, {})
+        entry.setdefault("active", time.time())  # so a session with no transcript yet is pruned too
+        mine = entry.get("agent_name") or ""
+        if live and live != mine:          # someone else named it: theirs, for good
+            entry.update({"agent_name": live, "agent_named": "herdr"})
+        elif live and entry.get("agent_named") == "placeholder" and entry.get("purpose"):
+            want = free_agent_name(agent_slug(entry.get("short")), taken - {live})
+            if want and want != live and rename_agent(a, want):
+                taken.discard(live)
+                taken.add(want)
+                entry.update({"agent_name": want, "agent_named": "identity"})
+                renamed.append(a["pane_id"])
+        elif not live:
+            if mine:                       # herdr cleared it: the same session gets it back
+                want, how = free_agent_name(mine, taken), entry.get("agent_named") or "identity"
+            elif entry.get("purpose") and entry.get("short"):
+                want, how = free_agent_name(agent_slug(entry["short"]), taken), "identity"
+            else:
+                base = (agent_slug(os.path.basename((cwds.get(a.get("pane_id")) or "").rstrip("/")))
+                        or agent_slug(entry.get("provisional")) or "claude")
+                want, how = free_agent_name(base, taken), "placeholder"
+            if want and rename_agent(a, want):
+                taken.add(want)
+                entry.update({"agent_name": want, "agent_named": how})
+                renamed.append(a["pane_id"])
+        else:
+            continue
+        if entry.get("state"):
+            entry["line"] = compose_line(entry)
+    return renamed
+
+
+def rename_agent(a, name):
+    """`herdr agent rename`; False (logged) if herdr refused, e.g. a name taken since the
+    snapshot or an agent still launching. `name` is agent_slug()'s: it never starts with
+    a dash, so the CLI cannot read it as an option."""
+    try:
+        herdr("agent", "rename", a["pane_id"], name)
+    except Exception as e:
+        log("pane %s: agent name %s: %s" % (a.get("pane_id"), name, e))
+        return False
+    log("pane %s: agent name %s" % (a.get("pane_id"), name))
+    a["name"] = name
+    return True
 
 
 def other_sessions(state, agents, a, sess):
@@ -1092,6 +1188,8 @@ def do_pass():
             step_pane(state, a, now, agents, budget)
         except Exception as e:
             log("pane %s: %s" % (a.get("pane_id"), e))
+    cwds = {p.get("pane_id"): p.get("cwd") for ps in panes_by_ws.values() for p in ps}
+    name_agents(state, agents, cwds)
     review_stale(state, agents, newest_active(state), now)
     summarize_workspaces(state, agents, panes_by_ws, ws_ids)
     if not os.environ.get("HERDR_SUMMARIZER_NO_TABS"):
