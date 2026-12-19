@@ -313,6 +313,7 @@ The session explored an in-memory cache for the API client. A prototype and one 
         <tr><td>tuicr</td><td><code>bootstrap.sh</code> (brew on macOS, a pinned release binary on Linux); its agent skill by hand</td><td>Diff review for git and jj repos, jj-only ones with no <code>.git</code> included. <kbd>prefix</kbd> <kbd>alt+r</kbd> opens <code>tuicr -w</code> in a popup on the focused pane's uncommitted changes (jj: <code>@</code>), in that pane's directory. You leave line comments there; the agent reads them with <code>tuicr review comments</code>, which it learns from tuicr's agent skill. Install the skill once with <code>npx skills add agavra/tuicr</code>; bootstrap does not, and <code>validate.sh</code> warns while it is missing. It replaced herdr-reviewr, which needs git.</td></tr>
         <tr><td>herdr-fingers (trial)</td><td><code>bootstrap.sh</code>, only when cargo is present</td><td><kbd>prefix</kbd> <kbd>f</kbd> puts hints over paths, URLs, SHAs and numbers in the focused pane; typing a hint copies the match through OSC 52. It is a trial. To remove it: the fingers block in <code>bootstrap.sh</code>; the <kbd>prefix</kbd> <kbd>f</kbd> binding in <code>config.toml</code>; <code>check_fingers_binary</code> in <code>validate.sh</code>; the fingers text and key line in <code>CLAUDE.md</code>; its entry in <code>CHANGELOG.md</code>; its lines in this page; then <code>herdr plugin uninstall nathan-poncet.herdr-fingers</code>.</td></tr>
         <tr><td>Claude integration</td><td><code>bootstrap.sh</code></td><td>A Claude Code hook that reports agent state and session IDs to herdr. The summarizer needs it to find transcripts. Re-run <code>herdr integration install claude</code> after herdr upgrades.</td></tr>
+        <tr><td>Codex and pi integrations</td><td><code>bootstrap.sh</code></td><td>The same for Codex (a hook in <code>~/.codex</code>; it also sets <code>[features] hooks = true</code> in <code>~/.codex/config.toml</code>) and pi (an extension in <code>~/.pi/agent/extensions</code>), each installed only once that agent is set up. They give herdr agent state and session resume for those panes; the summarizer still reads Claude transcripts only. Re-run <code>herdr integration install codex</code> / <code>pi</code> after herdr upgrades.</td></tr>
         <tr><td>herdr-summarizer</td><td><code>herdr-summarizer/install.sh</code></td><td>Everything on this page about labels, statuses and reviews. Opt-in.</td></tr>
       </tbody>
     </table></div>
@@ -328,7 +329,7 @@ The session explored an in-memory cache for the API client. A prototype and one 
 
   <section id="install">
     <h2>Install and check</h2>
-<pre>./bootstrap.sh                       # stow config and scripts, install plugins and the Claude integration,
+<pre>./bootstrap.sh                       # stow config and scripts, install plugins and the agent integrations,
                                      # then run validate.sh -q
 ./herdr-summarizer/install.sh        # opt in to the summarizer (checks herdr, claude, fzf and a claude login)
 ./herdr-summarizer/install.sh --uninstall

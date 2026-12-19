@@ -6,6 +6,10 @@ All notable changes to highwind.
 
 Work not yet in a pull request lives in the repository's issues.
 
+### Added (herdr: Codex and pi integrations)
+- `bootstrap.sh` installs herdr's Codex and pi integrations beside the Claude one, each only where that agent is set up (`~/.codex`; `~/.pi/agent`, which herdr's pi install requires). Codex's also turns on `[features] hooks` in `~/.codex/config.toml`. They report agent state and session refs to herdr for those panes
+- `validate.sh` checks each one that is set up (installed, current); the suite stands in for all three agents so both are installed and checked
+
 ### Added (herdr: moving panes between tabs and workspaces)
 - `herdr-move` and three popups on `herdr pane move`, which keeps the pane's process and scrollback: `prefix+!` makes the focused pane its own tab, asking its name (tmux break-pane); `prefix+m` sends it to a new tab, a new workspace or another tab picked from a list (move-pane); `prefix+M` pulls a pane picked from any other tab in beside the focused one (join-pane). In the lists `enter` puts the pane to the right, `ctrl+d` below
 - `prefix+<` / `prefix+>` move the focused tab one place (herdr's `move_tab_previous` / `move_tab_next`; they wrap at the ends)

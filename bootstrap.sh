@@ -242,14 +242,20 @@ if command -v herdr >/dev/null 2>&1; then
       herdr plugin install nathan-poncet/herdr-fingers --ref 2d9fc997ce1a95976b975da758dccc7b6e011336 --yes || echo "    (install failed: herdr server not running, or a build, toolchain or network error above; re-run ./bootstrap.sh)"
     else echo "    (skipping herdr-fingers: needs Rust/cargo, https://rustup.rs)"; fi
   fi
-  # Claude Code integration: agent state + session refs via hook (re-run after herdr upgrades).
-  # It installs into ~/.claude, so it waits until Claude Code has been set up.
-  if [[ ! -d "$HOME/.claude" ]]; then
-    echo "    (herdr Claude integration: install Claude Code, then re-run ./bootstrap.sh)"
-  elif ! herdr integration status 2>/dev/null | grep -i "claude" | grep -qiv "not installed"; then
-    echo "==> Installing herdr Claude integration"
-    herdr integration install claude || echo "    (install later: herdr integration install claude)"
-  fi
+  # Agent integrations: agent state + session refs via a hook or extension (re-run after herdr
+  # upgrades). Each installs into its agent's own directory, so it waits until that agent has been
+  # set up: Claude Code (~/.claude), Codex (~/.codex; it also turns on [features] hooks in
+  # ~/.codex/config.toml) and pi (~/.pi/agent, which herdr requires). An agent that is not set
+  # up is skipped quietly, except Claude.
+  for ia in claude:.claude:Claude codex:.codex:Codex pi:.pi/agent:pi; do
+    IFS=: read -r iname idir ilabel <<<"$ia"
+    if [[ ! -d "$HOME/$idir" ]]; then
+      [[ "$iname" == claude ]] && echo "    (herdr Claude integration: install Claude Code, then re-run ./bootstrap.sh)"
+    elif ! herdr integration status 2>/dev/null | grep -i "^$iname:" | grep -qiv "not installed"; then
+      echo "==> Installing herdr $ilabel integration"
+      herdr integration install "$iname" || echo "    (install later: herdr integration install $iname)"
+    fi
+  done
 fi
 
 if command -v atuin &>/dev/null; then

@@ -224,9 +224,9 @@ run_core() {
   [[ ":$PATH:" == *":$HOME/.local/bin:"* ]] || export PATH="$HOME/.local/bin:$PATH"
   export HERDR_SUMMARIZER_STATE="$HOME/.local/state/herdr-summarizer"
   export HERDR_SUMMARIZER_DRY=1     # the summarizer never calls a model in the suite
-  # Stands in for an installed Claude Code (its config dir only: no binary, no
-  # login), so bootstrap installs herdr's Claude integration and validate checks it.
-  mkdir -p "$HOME/.claude"
+  # Stand in for installed Claude Code, Codex and pi (their config dirs only: no binary,
+  # no login), so bootstrap installs herdr's integration for each and validate checks it.
+  mkdir -p "$HOME/.claude" "$HOME/.codex" "$HOME/.pi/agent"
   local done_ok n
   done_ok() { [[ -f "$RUN/state/$1" ]] && [[ "$(cut -f3 "$RUN/state/$1")" == pass ]]; }
   trap 'core_teardown' EXIT
