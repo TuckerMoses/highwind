@@ -115,11 +115,12 @@ description = "lazygit"
 width = "85%"
 height = "85%"
 
-# lazyjj for the jj repos (vault, life, lib); lazygit above covers the git ones
+# lazyjj for the jj repos (vault, life, lib); lazygit above covers the git ones. arm64 Linux
+# without Nix has no lazyjj (no prebuilt build): the popup then says so and waits for Enter.
 [[keys.command]]
 key = "prefix+alt+j"
 type = "popup"
-command = "lazyjj"
+command = "sh -c 'command -v lazyjj >/dev/null 2>&1 && exec lazyjj; echo \"lazyjj is not installed here (no build for arm64 Linux): use jj, or lazygit (prefix+alt+g). Enter closes.\"; read -r _ || true'"
 description = "lazyjj"
 width = "85%"
 height = "85%"
