@@ -40,6 +40,7 @@ highwind/
 ├── docs/design/nix-dotfiles.md      # Design of the Nix route
 ├── docs/machine-closures.md         # How a machine's own flake builds on this one
 ├── docs/mac-cutover.md              # Runbook: a Mac user moves from Stow to Nix (and back)
+├── docs/research/                   # Research notes
 ├── .claude/skills/build-proposals/  # /build-proposals: what still needs a real machine
 ├── CHANGELOG.md                     # Project changelog
 ├── CLAUDE.md                        # This file

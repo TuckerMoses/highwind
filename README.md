@@ -57,6 +57,7 @@ highwind/
 ├── validate.sh                       — read-only check that everything here is live and working
 ├── test/                             — one test suite for three environments: isolated local, Linux VM, emulated Linux VM (see test/README.md)
 ├── docs/herdr.html                   — guide to the herdr setup: sidebar, picker, summarizer, keys (open in a browser)
+├── docs/design/, docs/machine-closures.md, docs/mac-cutover.md, docs/research/ — Nix design, machine closures, Mac cutover runbook, research notes
 ├── docs/plans/                       — record of what was built until 2026-11-29 (frozen)
 ├── .claude/skills/build-proposals/   — /build-proposals: what still needs a real machine
 ├── CHANGELOG.md                      — project changelog
