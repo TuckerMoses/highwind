@@ -745,11 +745,16 @@ if have herdr; then
       check_bound_plugin_actions "$HOME/.config/herdr/config.toml" "$(herdr plugin action list 2>/dev/null)"
       if echo "$plugins" | grep -q '^- cloudmanic.herdr-plus '; then check_herdr_plus_config "$(plugin_config_dir cloudmanic.herdr-plus)"; fi
     fi
-    out="$(herdr integration status 2>&1 | grep -i claude || true)"
-    if [[ ! -d "$HOME/.claude" ]]; then info "Claude Code not set up (no ~/.claude); integration not checked"
-    elif [[ -z "$out" ]] || echo "$out" | grep -qi 'not installed'; then fail "Claude integration not installed (herdr integration install claude)"
-    elif echo "$out" | grep -qi 'outdated'; then warn "Claude integration outdated (herdr integration install claude)"
-    else pass "Claude integration current"; fi
+    # One per agent bootstrap.sh installs an integration for, each only where that agent is set up.
+    istatus="$(herdr integration status 2>&1 || true)"
+    for ia in claude:.claude:Claude codex:.codex:Codex pi:.pi/agent:pi; do
+      IFS=: read -r iname idir ilabel <<<"$ia"
+      out="$(grep -i "^$iname:" <<<"$istatus" || true)"
+      if [[ ! -d "$HOME/$idir" ]]; then info "$ilabel not set up (no ~/$idir); its herdr integration not checked"
+      elif [[ -z "$out" ]] || echo "$out" | grep -qi 'not installed'; then fail "$ilabel integration not installed (herdr integration install $iname)"
+      elif echo "$out" | grep -qi 'outdated'; then warn "$ilabel integration outdated (herdr integration install $iname)"
+      else pass "$ilabel integration current"; fi
+    done
   else warn "server not running; plugins and integration not checked"; fi
 else info "herdr not installed"; fi
 

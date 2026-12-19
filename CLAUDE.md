@@ -197,7 +197,7 @@ behaviour a reader would see.
 ### Validating
 `./validate.sh` (or `-q` for warnings and failures only) checks that every stowed file links back
 to this checkout, bootstrap's tools are installed, each config parses (ghostty, starship, atuin,
-nvim and zsh, using throwaway instances where needed), herdr's plugins and Claude integration are healthy,
+nvim and zsh, using throwaway instances where needed), herdr's plugins and agent integrations (Claude, Codex, pi) are healthy,
 and the opt-in herdr-summarizer has no failed hook runs. It also checks what programs *actually* load, since
 a correctly stowed file can still not be live: another file a program also reads (Ghostty's
 Application Support config), an environment variable pointing elsewhere (`ZDOTDIR`, `STARSHIP_CONFIG`, `NVIM_APPNAME`, ...), config-like files in nvim's
