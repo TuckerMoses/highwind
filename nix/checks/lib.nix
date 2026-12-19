@@ -22,7 +22,7 @@ rec {
       mkdir -p "$HOME/.local/bin" "$HOME/.local/share/highwind" "$HOME/.tmp" "$HOME/.run"
       chmod 700 "$HOME/.tmp" "$HOME/.run"
       ln -s ${d.oh-my-zsh-bundle} "$HOME/.oh-my-zsh"
-      for s in herdr-summarize herdr-recent herdr-login-warning herdr-plugins; do
+      for s in herdr-summarize herdr-recent herdr-login-warning herdr-plugins herdr-move; do
         ln -s "${d.scripts}/bin/$s" "$HOME/.local/bin/$s"
       done
       ln -s ${d.summarizer-plugin} "$HOME/.local/share/highwind/herdr-summarizer-plugin"

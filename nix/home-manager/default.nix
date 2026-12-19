@@ -26,6 +26,7 @@ let
     "herdr-recent"
     "herdr-login-warning"
     "herdr-plugins"
+    "herdr-move"
   ];
 
   # lazy.nvim and LazyVim rewrite these, so they are copied in by the activation step below.

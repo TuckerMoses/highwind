@@ -152,7 +152,7 @@ writeShellApplication {
       chmod -R u+w "$home"
       mkdir -p "$home/.local/bin" "$home/.local/share/highwind"
       ln -s ${oh-my-zsh-bundle} "$home/.oh-my-zsh"
-      for s in herdr-summarize herdr-recent herdr-login-warning herdr-plugins; do
+      for s in herdr-summarize herdr-recent herdr-login-warning herdr-plugins herdr-move; do
         ln -s "${scripts}/bin/$s" "$home/.local/bin/$s"
       done
       ln -s ${summarizer-plugin} "$home/.local/share/highwind/herdr-summarizer-plugin"

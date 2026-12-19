@@ -6,6 +6,11 @@ All notable changes to highwind.
 
 Work not yet in a pull request lives in the repository's issues.
 
+### Added (herdr: moving panes between tabs and workspaces)
+- `herdr-move` and three popups on `herdr pane move`, which keeps the pane's process and scrollback: `prefix+!` makes the focused pane its own tab, asking its name (tmux break-pane); `prefix+m` sends it to a new tab, a new workspace or another tab picked from a list (move-pane); `prefix+M` pulls a pane picked from any other tab in beside the focused one (join-pane). In the lists `enter` puts the pane to the right, `ctrl+d` below
+- `prefix+<` / `prefix+>` move the focused tab one place (herdr's `move_tab_previous` / `move_tab_next`; they wrap at the ends)
+- Check `scripts` drives each mode against a fake herdr; `validate.sh` checks the three bindings and a `break` against a fake herdr
+
 ### Fixed (Linux bootstrap: the lazyjj download was gone)
 - cargo-quickinstall removed its lazyjj releases, so `bootstrap.sh` stopped at a 404 on every Linux run (since 2026-12-12) and the `suite` jobs failed on every pull request. x86-64 Linux now takes lazyjj 0.5.0 from the project's own release (`Cretezy/lazyjj`, static musl, pinned by sha256)
 - arm64 Linux has no prebuilt lazyjj anywhere: `bootstrap.sh` skips it with a one-line notice and `validate.sh` reports it as info, not a failure. Nix machines are unaffected (nixpkgs builds lazyjj on both)
