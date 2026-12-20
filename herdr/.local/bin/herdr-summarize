@@ -1282,7 +1282,11 @@ def list_rows():
 
     def status(a):
         e = state["sessions"].get(session_of(a), {})
-        return display_status(e, newest, now) if e.get("line") else "idle"
+        if e.get("line"):
+            return display_status(e, newest, now)
+        # No transcript summary (e.g. Pi or Codex). A completed turn is not a finished task.
+        return {"blocked": "you", "done": "unseen", "working": "working",
+                "idle": "idle"}.get(a.get("agent_status"), "unknown")
 
     def rank(a):
         e = state["sessions"].get(session_of(a), {})
@@ -1295,7 +1299,7 @@ def list_rows():
             return
         seen.add(a["pane_id"])
         e = state["sessions"].get(session_of(a), {})
-        label = e.get("line", "")
+        label = e.get("line") or a.get("name") or a.get("agent") or a["pane_id"]
         if depth:  # a label that already leads with the agent's name is not prefixed again
             named = name.lower() in (e.get("short") or "").lower().split() or leads_with(label, name)
             label = "└ " + (label if named else "%s: %s" % (name, label))
@@ -1351,6 +1355,8 @@ def show(pane_id):
 HELP = """RECENT SESSIONS  (ctrl+b a)
 
 Order: stale first, then needs-you, working, idle, finished.
+Without a summary the picker uses the agent name or kind and live state:
+blocked shows as you; unseen means a turn ended, not that the task is finished.
 Within each group, most recently active first.
 
 STATUS
