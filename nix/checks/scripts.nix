@@ -274,6 +274,50 @@ checkLib.mkCheck "scripts" { path = [ pkgs.diffutils ]; } ''
   want=$(printf '2\tyou\t?\t\tcodex\n1\tworking\t?\t\tworker\n3\tunseen\t?\t\tpi')
   [ "$res" = "$want" ] || fail "recent live rows: got $res, expected $want"
 
+  # ── herdr-summarize: heat and stale from the last turn ───────────────────
+  # A restore or a sync rewrites every transcript at once, so the file's mtime is not when the
+  # session last moved. Two transcripts whose files were both just written: one last spoke 10
+  # days ago, the other 2 minutes ago. Trailing entries that are not turns (a summary line, a
+  # meta message, a broken line) do not count. step_pane returns at its diff (nothing new to
+  # summarize), so no model is called.
+  ht="$t/heat"
+  mkdir -p "$ht/projects/p"
+  iso() { date -u -d "@$1" +%Y-%m-%dT%H:%M:%S.123Z; }
+  now=$(date +%s)
+  turns() {  # session, seconds ago of the last turn
+    printf '{"type": "user", "timestamp": "%s", "message": {"content": "go"}}\n' "$(iso $((now - $2 - 60)))"
+    printf '{"type": "assistant", "timestamp": "%s", "message": {"content": [{"type": "text", "text": "done"}]}}\n' "$(iso $((now - $2)))"
+    printf '{"type": "user", "isMeta": true, "timestamp": "%s", "message": {"content": "meta"}}\n' "$(iso "$now")"
+    printf '{"type": "summary", "summary": "x", "leafUuid": "u"}\n{"type": "system", "timestamp": "%s"}\nnot json\n' "$(iso "$now")"
+  }
+  turns old $((10 * 86400)) > "$ht/projects/p/old.jsonl"
+  turns new 120 > "$ht/projects/p/new.jsonl"
+  res=$(HERDR_SUMMARIZER_STATE="$ht/state" ${pkgs.python3}/bin/python3 -c '
+  import json, os, runpy, sys, time
+  g = runpy.run_path(sys.argv[1], run_name="heat_test")
+  step = g["step_pane"]
+  step.__globals__["TRANSCRIPTS"] = sys.argv[2]
+  state = {"sessions": {}, "names": {}, "tabs": {}, "workspaces": {}}
+  agents = [{"agent": "claude", "pane_id": "w1:p%d" % i, "agent_session": {"value": s}}
+            for i, s in enumerate(("old", "new"))]
+  for a in agents:
+      s = a["agent_session"]["value"]
+      path = os.path.join(sys.argv[2], "p", s + ".jsonl")
+      state["sessions"][s] = {"line": s + ": waiting", "state": "waiting", "purpose": "p", "short": s,
+                              "status": "you", "seen_turns": 2, "mtime": os.path.getmtime(path),
+                              "identity_tokens": 1, "identity_owner": 1, "active": os.path.getmtime(path)}
+  budget = {"identity": 0}
+  for a in agents:
+      step(state, a, time.time(), agents, budget)
+  now, newest = time.time(), g["newest_active"](state)
+  for s in ("old", "new"):
+      e = state["sessions"][s]
+      print(s, g["coarse_age"](now - e["active"]), g["display_status"](e, newest, now))' \
+    ${../../herdr/.local/bin/herdr-summarize} "$ht/projects" 2>&1) || fail "herdr-summarize heat test could not run: $res"
+  want=$(printf 'old 10d stale\nnew now you')
+  [ "$res" = "$want" ] || fail "heat: got '$res', expected '$want' (heat and stale must come from the last turn, not the file's mtime)"
+  echo "herdr-summarize heat: taken from the last user or assistant turn, so a just-rewritten transcript idle for 10 days shows 10d and is stale"
+
   # ── herdr-plugins ────────────────────────────────────────────────────────
   res=$("$bin/herdr-plugins" help 2>&1) || fail "herdr-plugins help exited non-zero: $res"
   grep -qF 'Pins are read from ${d.scripts.highwindDir}/bootstrap.sh' <<<"$res" \
