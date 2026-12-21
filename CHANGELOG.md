@@ -6,6 +6,15 @@ All notable changes to highwind.
 
 Work not yet in a pull request lives in the repository's issues.
 
+### Added (herdr-summarize: every Claude agent gets a herdr name)
+- `herdr-summarize` names each Claude agent with `herdr agent rename`: a name it did not set is kept; an unnamed agent gets its directory's name, then once the identity's short name; a name herdr cleared is set again while the session is the same. The label leads with the name, so the sidebar name is one `herdr agent prompt` accepts. `HERDR_SUMMARIZER_NO_NAMES` turns it off (`docs/herdr.html`, "Agent names")
+
+### Fixed (herdr-recent: rows with no summary)
+- `prefix+a` rows for agents without a transcript summary (Pi, Codex) show the agent's name or kind and its live state (`blocked` as `you`; `unseen` means a turn ended, not that the task is finished) instead of a blank label and `idle`. Check `scripts`
+
+### Changed (tuicr 0.31.0)
+- tuicr moves from 0.30.0 to 0.31.0 in `bootstrap.sh` (release binaries, sha256), the Nix package and the `tuicr-skills` input tag; the floor in `tool-versions` follows
+
 ### Added (herdr: Codex and pi integrations)
 - `bootstrap.sh` installs herdr's Codex and pi integrations beside the Claude one, each only where that agent is set up (`~/.codex`; `~/.pi/agent`, which herdr's pi install requires). Codex's also turns on `[features] hooks` in `~/.codex/config.toml`. They report agent state and session refs to herdr for those panes
 - `validate.sh` checks each one that is set up (installed, current); the suite stands in for all three agents so both are installed and checked
