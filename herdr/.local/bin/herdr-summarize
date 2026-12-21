@@ -46,6 +46,7 @@ Environment (for testing against a sandbox session):
   HERDR_SUMMARIZER_NO_NAMES    if set, never give agents herdr names
   HERDR_SUMMARIZER_STALE_DAYS  stale threshold in days (default 7)
 """
+import calendar
 import fcntl
 import glob
 import hashlib
@@ -191,6 +192,40 @@ def session_of(agent):
 def transcript_path(session_id):
     hits = glob.glob(os.path.join(TRANSCRIPTS, "*", session_id + ".jsonl"))
     return max(hits, key=os.path.getmtime) if hits else None
+
+
+TURN_TIME = re.compile(r"(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)(?:\.\d+)?(?:Z|\+00:00)$")
+
+
+def turn_time(raw):
+    """Epoch seconds of one transcript line if it is a user or assistant entry, else None."""
+    try:
+        d = json.loads(raw)
+    except ValueError:
+        return None
+    if not isinstance(d, dict) or d.get("type") not in ("user", "assistant") or d.get("isMeta"):
+        return None
+    m = TURN_TIME.match(str(d.get("timestamp") or ""))
+    return calendar.timegm(tuple(int(x) for x in m.groups()) + (0, 0, 0)) if m else None
+
+
+def last_turn_time(path):
+    """When the session last moved: the timestamp of its transcript's last user or assistant
+    entry, read from the end of the file. Not the file's mtime: a restore or a sync rewrites
+    every transcript at once, and then a session idle for days would read as just used."""
+    size, chunk = os.path.getsize(path), 1 << 16
+    with open(path, "rb") as f:
+        while True:
+            start = max(0, size - chunk)
+            f.seek(start)
+            lines = f.read(size - start).splitlines()
+            for raw in reversed(lines[1:] if start else lines):  # the first may be cut
+                t = turn_time(raw)
+                if t is not None:
+                    return t
+            if not start:
+                return None
+            chunk *= 4
 
 
 def text_of(content):
@@ -872,7 +907,9 @@ def step_pane(state, a, now, agents, budget):
         return False
     entry = state["sessions"].setdefault(sess, {})
     mtime = os.path.getmtime(path)
-    entry["active"] = mtime
+    if entry.get("active_mtime") != mtime:  # heat and stale: when the conversation last moved
+        entry["active"] = last_turn_time(path) or mtime
+        entry["active_mtime"] = mtime
     named = bool(entry.get("purpose"))
     # Work that does not wait for new conversation: a session still to be named, and a label
     # in an old form that has to be described once more under its fixed purpose.
@@ -1430,7 +1467,8 @@ TABS
   checkpoints (see NAMES), so tab names rarely move.
 
 COLUMNS
-  heat      Time since the session's transcript last changed.
+  heat      Time since the session's last turn (its transcript's
+            last user or assistant entry, not the file's mtime).
             "?" means no data yet. The sidebar shows coarser
             steps (now, <1h, today, 2d) so it doesn't flicker.
   space     The herdr workspace the pane is in.
