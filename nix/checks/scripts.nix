@@ -274,6 +274,47 @@ checkLib.mkCheck "scripts" { path = [ pkgs.diffutils ]; } ''
   want=$(printf '2\tyou\t?\t\tcodex\n1\tworking\t?\t\tworker\n3\tunseen\t?\t\tpi')
   [ "$res" = "$want" ] || fail "recent live rows: got $res, expected $want"
 
+  # ── herdr-summarize: a failed model call is shown ────────────────────────
+  # The status call for a session fails (a fake ask raises, as `claude -p` does on an expired
+  # login): the label stays and the pane gets the $err token. The next turn's call succeeds and
+  # clears it. A fake report records the tokens publish sends.
+  er="$t/err-token"
+  mkdir -p "$er"
+  printf '%s\n' '{"type": "user", "message": {"role": "user", "content": "fix the flaky test"}}' \
+    '{"type": "assistant", "message": {"role": "assistant", "content": "Found it; awaiting your go."}}' > "$er/t.jsonl"
+  res=$(HERDR_SUMMARIZER_STATE="$er/state" ${pkgs.python3}/bin/python3 -c '
+  import os, runpy, sys
+  g = runpy.run_path(sys.argv[1], run_name="err_test")
+  path, sent, fail = sys.argv[2], [], [True]
+  def ask(prompt, model=None):
+      if fail[0]:
+          raise RuntimeError("claude -p failed: this sign-in has expired")
+      return "{\"status\": \"you\", \"waiting_on\": \"\", \"your_move\": \"say go\", \"material\": false}"
+  step = g["step_pane"]
+  step.__globals__.update(ask=ask, transcript_path=lambda s: path, report=lambda k, t, tok: sent.append(tok))
+  a = {"agent": "claude", "pane_id": "w1:p1", "agent_session": {"value": "s1"}, "agent_status": "idle"}
+  state = {"sessions": {"s1": {"purpose": "p", "short": "api", "state": "fixing tests", "line": "api: fixing tests",
+                               "description": "d", "seen_turns": 1, "identity_tokens": 10**9, "identity_owner": 99}},
+           "names": {}, "tabs": {}, "workspaces": {}}
+  budget = {"identity": 0}
+  try:
+      step(state, a, 0, [a], budget)
+  except RuntimeError:
+      pass
+  g["publish"](state, [a], [], {})
+  print(sent[-1].get("err") or "-", sent[-1].get("summary"))
+  os.utime(path, (1, 1))                    # the next turn: the transcript changed
+  fail[0] = False
+  step(state, a, 0, [a], budget)
+  g["publish"](state, [a], [], {})
+  print(sent[-1].get("err") or "-", sent[-1].get("summary"))' ${../../herdr/.local/bin/herdr-summarize} "$er/t.jsonl" 2>"$er/log") \
+    || fail "herdr-summarize err-token test could not run: $res $(cat "$er/log")"
+  want=$(printf '%s\n%s' "err api: fixing tests" "- api: fixing tests")
+  [ "$res" = "$want" ] || fail "err token: got '$res', expected '$want'"
+  grep -qF '{ token = "$err", fg = "#f38ba8", bold = true }' ${../../herdr/.config/herdr/config.toml} \
+    || fail "err token: the sidebar rows in config.toml do not show the err token"
+  echo "herdr-summarize err token: a failed status call keeps the label and sets the err token, the next good call clears it, and the sidebar shows it"
+
   # ── herdr-plugins ────────────────────────────────────────────────────────
   res=$("$bin/herdr-plugins" help 2>&1) || fail "herdr-plugins help exited non-zero: $res"
   grep -qF 'Pins are read from ${d.scripts.highwindDir}/bootstrap.sh' <<<"$res" \
