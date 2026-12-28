@@ -1119,6 +1119,10 @@ def publish(state, agents, ws_ids, panes_by_ws):
             "summary_you": line if hot else "",
             "heat": coarse_age(now - entry["active"]) if entry.get("active") else "",
             "stale": "stale" if status == "stale" else "",
+            # The last status call for this session failed (status_tried is set on a failure
+            # and cleared by the next good call): the label above is frozen, and the sidebar
+            # says so instead of showing it as current. Details are in worker.log.
+            "err": "err" if "status_tried" in entry else "",
             "attn": "", "ball": "",  # retired tokens from earlier versions; cleared once
         }))
     for ws in ws_ids:
@@ -1447,6 +1451,9 @@ WHEN THINGS UPDATE
     work always refreshes them.
   - Tool calls and mid-turn activity never trigger anything.
   - Switching panes refreshes heat and stale marks; no model.
+  - A red "err" in the sidebar means the last model call for that
+    session failed (a lapsed login, the network): its label is
+    frozen until a call succeeds. worker.log has the error.
 
 DATA
   Transcripts are read from disk. Nothing is ever sent to a

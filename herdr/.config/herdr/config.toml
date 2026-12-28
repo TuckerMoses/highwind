@@ -195,12 +195,13 @@ description = "hint copy"
 # ── herdr-summarizer tokens ─────────────────────────────────────────────────
 # $summary (pane or space label), $summary_you (the same label, used instead when the session
 # needs you and has an unseen turn, so it renders orange), $stale (untouched a week longer than
-# your newest session), $heat (now / <1h / today / Nd), $jj_status (spaces whose first pane is
-# in a jj repo: bookmark, else @-'s bookmark, else change id, then * if @ has changes). Written
-# by herdr-summarize; empty tokens render nothing. Status detail lives in the prefix+a picker
+# your newest session), $err (the last model call for the session failed: its label is frozen),
+# $heat (now / <1h / today / Nd), $jj_status (spaces whose first pane is in a jj repo: bookmark,
+# else @-'s bookmark, else change id, then * if @ has changes). Written by herdr-summarize;
+# empty tokens render nothing. Status detail lives in the prefix+a picker
 # (? for the guide).
 [ui.sidebar.agents]
-rows = [["state_icon", "$summary", { token = "$summary_you", fg = "#fab387" }], [{ token = "$stale", fg = "#f38ba8", bold = true }, { token = "$heat", dim = true }, { token = "tab", dim = true }]]
+rows = [["state_icon", "$summary", { token = "$summary_you", fg = "#fab387" }], [{ token = "$err", fg = "#f38ba8", bold = true }, { token = "$stale", fg = "#f38ba8", bold = true }, { token = "$heat", dim = true }, { token = "tab", dim = true }]]
 
 [ui.sidebar.spaces]
 rows = [["state_icon", "workspace", { token = "branch", dim = true }, { token = "git_status", dim = true }, { token = "$jj_status", dim = true }], [{ token = "$summary", dim = true }]]
