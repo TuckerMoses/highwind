@@ -257,6 +257,11 @@ The Home Manager module also turns on, each with an option to turn it off:
 - `highwind.nixFlakes.enable`: `nix-command` and `flakes` in `~/.config/nix/nix.conf` (a NixOS
   host enables both for the whole system already). Home Manager stops at an existing
   `~/.config/nix/nix.conf` it did not place: move that file aside, or turn the option off.
+- `highwind.nixpkgsRegistry.enable`: `nixpkgs` in the user's flake registry
+  (`~/.config/nix/registry.json`) is the nixpkgs highwind is locked to, so
+  `nix shell nixpkgs#foo` uses the release the machine was built from. For a newer package, name the
+  branch: `nix shell nixpkgs/nixpkgs-unstable#foo`. An entry added with `nix registry add` is in
+  the same file: run `nix registry remove nixpkgs` and move the file aside before the first switch.
 
 Home Manager never takes over `~/.bashrc` or `~/.bash_profile` (SSH logins depend on them). A
 user who logs in with bash adds these two lines to `~/.bashrc` for the shared aliases

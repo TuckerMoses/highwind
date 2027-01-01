@@ -6,6 +6,11 @@ All notable changes to highwind.
 
 Work not yet in a pull request lives in the repository's issues.
 
+### Added (`nixpkgs#` follows highwind's lock)
+- `highwind.nixpkgsRegistry.enable` (on by default) points `nixpkgs` in the user's flake registry at the nixpkgs highwind is locked to, so `nix shell nixpkgs#foo` uses the release the machine was built from, not the latest nixpkgs-unstable (where a package can be broken or uncached). `nixpkgs/nixpkgs-unstable#foo` still gives the newest
+- Home Manager stops at a `~/.config/nix/registry.json` it did not place: where `nix registry add` was used, move that file aside before the first switch
+- Check `home-closure`: the placed entry is the locked nixpkgs, and the option off leaves it out
+
 ### Added (herdr: Codex and pi integrations)
 - `bootstrap.sh` installs herdr's Codex and pi integrations beside the Claude one, each only where that agent is set up (`~/.codex`; `~/.pi/agent`, which herdr's pi install requires). Codex's also turns on `[features] hooks` in `~/.codex/config.toml`. They report agent state and session refs to herdr for those panes
 - `validate.sh` checks each one that is set up (installed, current); the suite stands in for all three agents so both are installed and checked
