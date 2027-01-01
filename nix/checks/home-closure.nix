@@ -6,6 +6,8 @@
 # skipped with a warning. A name in a highwind.unfreeLists file is the one unfree package its
 # nixpkgs builds; with no list, unrar stays refused. highwind.herdrSummarizer.enable adds
 # herdr-summarizer to the plugins the activation links, and nothing links it when it is off.
+# The user's flake registry points nixpkgs at the nixpkgs highwind is locked to, unless
+# highwind.nixpkgsRegistry.enable is off.
 {
   pkgs,
   self,
@@ -39,6 +41,7 @@ let
     highwind.herdrSummarizer.enable = true;
     highwind.herdrPlugins.enable = false;
   };
+  noRegistry = self.lib.mkHome "alice" system { highwind.nixpkgsRegistry.enable = false; };
   act = hm.activationPackage;
   hp = hm.config.home.path;
 
@@ -73,6 +76,8 @@ assert lib.assertMsg (
   lib.hasInfix "[herdr-summarizer]=" (linkScript summarizerAlone)
   && !lib.hasInfix "[vim-herdr-navigation]=" (linkScript summarizerAlone)
 ) "home-closure: the summarizer on and herdrPlugins off should link the summarizer alone";
+assert lib.assertMsg (!noRegistry.config.nix.registry ? nixpkgs)
+  "home-closure: the registry names nixpkgs with highwind.nixpkgsRegistry.enable off";
 assert lib.assertMsg (lib.elem wantWarning hm.config.warnings)
   "home-closure: no warning '${wantWarning}' among ${builtins.toJSON hm.config.warnings}";
 pkgs.runCommand "check-home-closure" { } ''
@@ -90,6 +95,12 @@ pkgs.runCommand "check-home-closure" { } ''
   [ ! -e ${hp}/bin/${foreign} ] || fail "home.path has ${foreign}, which is not for ${system}"
   grep -qx 'experimental-features = nix-command flakes' ${act}/home-files/.config/nix/nix.conf \
     || fail ".config/nix/nix.conf does not enable nix-command and flakes: $(cat ${act}/home-files/.config/nix/nix.conf)"
+  r=${act}/home-files/.config/nix/registry.json
+  [ -e "$r" ] || fail "the activation package places no .config/nix/registry.json"
+  got=$(${lib.getExe pkgs.jq} -r '.flakes[] | select(.from.id == "nixpkgs") | .to.path' "$r")
+  [ "$got" = ${self.inputs.nixpkgs.outPath} ] \
+    || fail "the registry points nixpkgs at '$got', not ${self.inputs.nixpkgs.outPath}"
+  echo "home-closure: nixpkgs# resolves to the nixpkgs highwind is locked to"
   [ -e ${act}/home-files/.config/direnv/lib/hm-nix-direnv.sh ] || fail "nix-direnv's library is not placed"
   echo "home-closure: the listed hello and figlet are in home.path with highwind-pkg and direnv; ${foreign} skipped with a warning; a missing attribute fails with: ${wantMessage}"
   touch $out

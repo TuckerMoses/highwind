@@ -266,6 +266,16 @@ in
         Turn it off where that file is kept by hand: Home Manager stops at an existing one.
       '';
     };
+    nixpkgsRegistry.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      description = ''
+        Point `nixpkgs` in this user's flake registry (~/.config/nix/registry.json) at the
+        nixpkgs highwind is locked to, so `nix shell nixpkgs#foo` uses the release the
+        configuration was built from and not the latest nixpkgs-unstable. Turn it off where that
+        file is kept by hand: Home Manager stops at an existing one.
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
@@ -313,13 +323,20 @@ in
     # Home Manager writes nix.conf only for a named Nix, which it uses to validate the file and
     # puts on the activation script's own PATH, never in home.packages: the machine's nix stays
     # the one on the user's PATH. Under the NixOS module the host's nix.package wins.
-    nix = lib.mkIf cfg.nixFlakes.enable {
-      package = lib.mkDefault pkgs.nix;
-      settings.experimental-features = [
-        "nix-command"
-        "flakes"
-      ];
-    };
+    nix = lib.mkMerge [
+      (lib.mkIf cfg.nixFlakes.enable {
+        package = lib.mkDefault pkgs.nix;
+        settings.experimental-features = [
+          "nix-command"
+          "flakes"
+        ];
+      })
+      # What NixOS does for a system built from a flake, for the user on any machine. It keeps the
+      # nixpkgs source in the home's closure. A machine's own nix.registry.nixpkgs.flake wins.
+      (lib.mkIf cfg.nixpkgsRegistry.enable {
+        registry.nixpkgs.flake = lib.mkDefault self.inputs.nixpkgs;
+      })
+    ];
     # Linux finds the font through fontconfig. macOS apps (Ghostty among them) use Core Text,
     # which reads ~/Library/Fonts, where Home Manager copies the font of every package in
     # home.packages on Darwin by itself; fontconfig there would only add unused files.
