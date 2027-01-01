@@ -97,9 +97,11 @@ in
     ".config/fontconfig/conf.d/10-hm-fonts.conf"
     ".config/fontconfig/conf.d/10-hm-rendering.conf"
     ".config/fontconfig/conf.d/52-hm-default-fonts.conf"
-    # highwind.direnv.enable (nix-direnv's library) and highwind.nixFlakes.enable.
+    # highwind.direnv.enable (nix-direnv's library), highwind.nixFlakes.enable and
+    # highwind.nixpkgsRegistry.enable.
     ".config/direnv/lib/hm-nix-direnv.sh"
     ".config/nix/nix.conf"
+    ".config/nix/registry.json"
     # On Darwin, the marker of the fonts Home Manager copies into ~/Library/Fonts/HomeManager.
     "Library/Fonts/.home-manager-fonts-version"
   ];
